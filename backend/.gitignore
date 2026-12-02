@@ -1,0 +1,10 @@
+node_modules/
+.env
+reports/*.pdf
+ml-service/venv/
+ml-service/__pycache__/
+ml-service/**/__pycache__/
+ml-service/saved_models/*.joblib
+ml-service/saved_models/*.json
+coverage/
+*.log

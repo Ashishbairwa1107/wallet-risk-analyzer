@@ -1,0 +1,291 @@
+const swaggerJsdoc = require('swagger-jsdoc');
+const env = require('./environment');
+
+const options = {
+  definition: {
+    openapi: '3.0.3',
+    info: {
+      title: 'Wallet Risk Analyzer API',
+      version: '1.0.0',
+      description:
+        'Backend API for Blockchain-Based Suspicious Wallet Detection Using Machine Learning. Analyze. Detect. Understand Blockchain Wallet Risks.',
+    },
+    servers: [
+      {
+        url: `http://localhost:${env.PORT}`,
+        description: 'Local Development Server',
+      },
+    ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+        },
+        cookieAuth: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'wra_token',
+        },
+      },
+    },
+    paths: {
+      '/api/health': {
+        get: {
+          tags: ['System'],
+          summary: 'Backend and dependency health check',
+          responses: {
+            200: { description: 'Service status report' },
+          },
+        },
+      },
+      '/api/auth/register': {
+        post: {
+          tags: ['Authentication'],
+          summary: 'Register a new user account',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['fullName', 'email', 'password'],
+                  properties: {
+                    fullName: { type: 'string', example: 'Ashish Bairwa' },
+                    email: { type: 'string', format: 'email', example: 'user@example.com' },
+                    password: { type: 'string', minLength: 8, example: 'Password123' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: { description: 'User registered with JWT token' },
+            400: { description: 'Validation error' },
+            409: { description: 'Email already registered' },
+          },
+        },
+      },
+      '/api/auth/login': {
+        post: {
+          tags: ['Authentication'],
+          summary: 'Authenticate user and issue JWT',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'password'],
+                  properties: {
+                    email: { type: 'string', format: 'email', example: 'user@example.com' },
+                    password: { type: 'string', example: 'Password123' },
+                    rememberMe: { type: 'boolean', example: true },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Authenticated user and JWT token' },
+            401: { description: 'Invalid credentials' },
+          },
+        },
+      },
+      '/api/auth/me': {
+        get: {
+          tags: ['Authentication'],
+          summary: 'Get authenticated user profile',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Current user profile' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/auth/logout': {
+        post: {
+          tags: ['Authentication'],
+          summary: 'Logout and clear authentication cookie',
+          responses: {
+            200: { description: 'Logged out' },
+          },
+        },
+      },
+      '/api/auth/change-password': {
+        post: {
+          tags: ['Authentication'],
+          summary: 'Update password for authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['currentPassword', 'newPassword'],
+                  properties: {
+                    currentPassword: { type: 'string' },
+                    newPassword: { type: 'string', minLength: 8 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Password updated' },
+            401: { description: 'Current password incorrect or unauthorized' },
+          },
+        },
+      },
+      '/api/wallet/analyze': {
+        post: {
+          tags: ['Wallet Analysis'],
+          summary: 'Analyze a public blockchain wallet address',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['wallet_address'],
+                  properties: {
+                    wallet_address: {
+                      type: 'string',
+                      example: '0x7a3d91b4c2e8f0519a6d33b8472e1c4095f1e28a',
+                    },
+                    chain: { type: 'string', enum: ['ethereum', 'polygon', 'arbitrum', 'bsc'], default: 'ethereum' },
+                    mode: { type: 'string', enum: ['live', 'demo'], default: 'live' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Structured wallet risk assessment' },
+            400: { description: 'Invalid wallet address or unsupported chain' },
+            503: { description: 'Blockchain provider unavailable or unconfigured' },
+          },
+        },
+      },
+      '/api/wallet/history': {
+        get: {
+          tags: ['History'],
+          summary: 'Get authenticated user wallet analysis history',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+            { name: 'search', in: 'query', schema: { type: 'string' } },
+            { name: 'chain', in: 'query', schema: { type: 'string' } },
+            { name: 'riskCategory', in: 'query', schema: { type: 'string', enum: ['Low', 'Medium', 'High', 'Critical'] } },
+            { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['createdAt', 'riskScore'], default: 'createdAt' } },
+            { name: 'order', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'desc' } },
+          ],
+          responses: {
+            200: { description: 'List of saved wallet analyses' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/wallet/compare': {
+        post: {
+          tags: ['Comparison'],
+          summary: 'Compare two blockchain wallet addresses side by side',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    walletA: { type: 'string' },
+                    walletB: { type: 'string' },
+                    wallet_a: { type: 'string' },
+                    wallet_b: { type: 'string' },
+                    chain: { type: 'string', default: 'ethereum' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Side-by-side wallet comparison result' },
+            400: { description: 'Invalid wallet inputs' },
+          },
+        },
+      },
+      '/api/wallet/reports': {
+        get: {
+          tags: ['Reports'],
+          summary: 'List available reports for authenticated user analyses',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'List of report metadata records' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/wallet/report/{analysisId}': {
+        get: {
+          tags: ['Reports'],
+          summary: 'Generate and download PDF risk assessment report',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { name: 'analysisId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: {
+            200: { description: 'PDF binary document' },
+            403: { description: 'Forbidden (not owner)' },
+            404: { description: 'Analysis not found' },
+          },
+        },
+      },
+      '/api/wallet/{analysisId}': {
+        get: {
+          tags: ['History'],
+          summary: 'Get detailed analysis by ID (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { name: 'analysisId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: {
+            200: { description: 'Full wallet analysis record' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+        delete: {
+          tags: ['History'],
+          summary: 'Delete saved analysis record (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { name: 'analysisId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: {
+            200: { description: 'Deleted successfully' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+      },
+      '/api/dashboard/metrics': {
+        get: {
+          tags: ['Dashboard'],
+          summary: 'Aggregated risk metrics for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Dashboard summary metrics and chart datasets' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+    },
+  },
+  apis: [],
+};
+
+const swaggerSpec = swaggerJsdoc(options);
+
+module.exports = swaggerSpec;
