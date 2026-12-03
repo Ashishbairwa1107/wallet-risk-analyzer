@@ -1,0 +1,75 @@
+# Wallet Risk Analyzer
+
+**Blockchain-Based Suspicious Wallet Detection Using Machine Learning**
+
+> *Analyze. Detect. Understand Blockchain Wallet Risks.*
+
+Wallet Risk Analyzer is an academic machine learning blockchain analytics frontend designed to inspect public wallet transaction histories, surface potential risk indicators, visualize counterparty networks, and export structured PDF risk reports.
+
+---
+
+## Academic & Responsible Use Notice
+
+- This application is built for an **academic machine learning project**, not commercial compliance or law-enforcement attribution.
+- Automated risk scores and suspicious activity indicators reflect statistical and structural patterns in public transaction data and **do not constitute proof of wrongdoing, fraud, or criminal intent**.
+- When no live backend API is configured (`VITE_API_BASE_URL` unset), the application runs in an explicit **Demo Mode** clearly labelled with:
+  > *"DEMO DATA — This result is illustrative and is not a live blockchain analysis."*
+
+---
+
+## Tech Stack
+
+- **React 18 + Vite + TypeScript**
+- **Tailwind CSS** (Dark-first SaaS palette + Light mode)
+- **React Router DOM** (Multi-page navigation & protected route structure)
+- **Recharts** (Risk distribution donut, activity trends, volume bars, interactive timeline)
+- **Cytoscape.js** (Interactive wallet counterparty graph with zoom, pan, hover tooltips, node selection)
+- **Axios** (Centralized REST service layer ready for backend ML integration)
+- **jsPDF + jspdf-autotable** (Real multi-section PDF report generation)
+- **Lucide React**, **Framer Motion**, **Sonner**
+
+---
+
+## Pages Implemented
+
+1. **Landing Page (`/`)**: Hero quick-analyzer, interactive network diagram, 6 feature cards, 4-step workflow, capabilities, tech stack, and responsible use limitations.
+2. **Authentication (`/login`, `/register`)**: Input validation, password visibility toggles, honest backend connectivity notices, and Demo Workspace access.
+3. **Dashboard Overview (`/dashboard`)**: KPI stat cards, risk distribution donut chart, suspicious activity trend line chart, transaction volume bar chart, and filterable recent analyses table.
+4. **Analyze Wallet (`/analyze`)**: Address validation, network selector (Ethereum active, multi-chain extensible), sample wallet presets, and 5-stage analysis pipeline progress indicator.
+5. **Wallet Analysis Result (`/results/:analysisId`)**: Wallet overview, circular risk gauge with configurable thresholds, evidence-backed insights, transaction statistics, switchable timeline chart, interactive Cytoscape network graph, qualitative risk breakdown, searchable/sortable transaction table, CSV export, and PDF export.
+6. **Analysis History (`/history`)**: Search, date range filters, risk category filter, pagination, view report, and delete confirmation modal.
+7. **Compare Wallets (`/compare`)**: Side-by-side Wallet A vs Wallet B risk comparison, grouped metric bar chart, and behavioral summary.
+8. **Reports (`/reports`)**: Report catalog and real PDF export with academic limitations disclaimer.
+9. **Settings (`/settings`)**: Profile settings, theme preference, default network, explicit Demo Mode toggle, configurable risk score thresholds, notifications, and change password UI.
+
+---
+
+## Installation & Running Locally
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Optional: configure backend API URL
+cp .env.example .env
+# Edit .env and set VITE_API_BASE_URL=http://localhost:8000
+
+# 3. Start development server
+npm run dev
+
+# 4. Type-check and production build
+npm run build
+```
+
+---
+
+## Backend API Integration Contract
+
+Set `VITE_API_BASE_URL` in `.env` to connect your backend ML service. Expected endpoints in `src/services/walletService.ts`:
+
+- `POST /api/wallet/analyze` — `{ "wallet_address": "0x...", "chain": "ethereum" }`
+- `GET /api/wallet/history`
+- `GET /api/wallet/:analysisId`
+- `POST /api/wallet/compare` — `{ "wallet_a": "0x...", "wallet_b": "0x...", "chain": "ethereum" }`
+- `GET /api/wallet/report/:analysisId`
+- `GET /api/dashboard/metrics`

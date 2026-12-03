@@ -1,0 +1,534 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Bookmark,
+  BookmarkCheck,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  Info,
+  Layers,
+  PlusCircle,
+  Scale,
+  Users,
+} from 'lucide-react';
+import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { DemoBanner } from '@/components/common/DemoBanner';
+import { ErrorState } from '@/components/common/ErrorState';
+import { RiskScoreCard } from '@/components/wallet/RiskScoreCard';
+import { InsightCard } from '@/components/wallet/InsightCard';
+import { TransactionTimeline } from '@/components/charts/TransactionTimeline';
+import { TransactionTable } from '@/components/wallet/TransactionTable';
+import { WalletNetworkGraph } from '@/components/wallet/WalletNetworkGraph';
+import { useSettings } from '@/context/SettingsContext';
+import { useWatchlist } from '@/context/WatchlistContext';
+import {
+  downloadWalletReportPdf,
+  getWalletAnalysisById,
+  saveAnalysisLocally,
+} from '@/services/walletService';
+import { WalletAnalysisResult } from '@/types/wallet';
+import {
+  classifyRiskScore,
+  copyToClipboard,
+  exportTransactionsCsv,
+  formatDateShort,
+  formatEth,
+} from '@/utils/formatters';
+import { getNetworkMeta } from '@/utils/validators';
+import { toast } from 'sonner';
+
+const FACTOR_STATUS_BADGE = {
+  normal: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  elevated: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  high_attention: 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400',
+};
+
+const FACTOR_STATUS_LABEL = {
+  normal: 'Typical Pattern',
+  elevated: 'Elevated Signal',
+  high_attention: 'High-Attention Signal',
+};
+
+export function WalletResultPage() {
+  const { analysisId = 'demo-anl-001' } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { settings, useDemoMode, setUseDemoMode } = useSettings();
+  const { isWatched, addWallet, removeWallet } = useWatchlist();
+
+  const stateResult = (location.state as { result?: WalletAnalysisResult } | null)?.result;
+
+  const [result, setResult] = useState<WalletAnalysisResult | null>(stateResult ?? null);
+  const [loading, setLoading] = useState(!stateResult);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedAddr, setCopiedAddr] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const loadResult = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const fetched = await getWalletAnalysisById(analysisId, {
+        useDemoMode,
+        thresholds: settings.riskThresholds,
+      });
+      setResult(fetched);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load analysis result.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (stateResult && stateResult.analysisId === analysisId) {
+      setResult({
+        ...stateResult,
+        riskCategory: classifyRiskScore(stateResult.riskScore, settings.riskThresholds),
+      });
+      setLoading(false);
+      return;
+    }
+    loadResult();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [analysisId, useDemoMode, settings.riskThresholds]);
+
+  const handleCopyAddress = async () => {
+    if (!result) return;
+    const ok = await copyToClipboard(result.walletAddress);
+    if (ok) {
+      setCopiedAddr(true);
+      toast.success('Wallet address copied to clipboard');
+      setTimeout(() => setCopiedAddr(false), 1800);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!result) return;
+    try {
+      await downloadWalletReportPdf(result.analysisId, {
+        useDemoMode: result.dataSource === 'demo' || useDemoMode,
+        thresholds: settings.riskThresholds,
+      });
+      toast.success('PDF report generated and downloaded');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to generate PDF report');
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (!result) return;
+    exportTransactionsCsv(result.walletAddress, result.transactions);
+    toast.success('Transaction history exported as CSV');
+  };
+
+  const handleSaveAnalysis = async () => {
+    if (!result) return;
+    await saveAnalysisLocally(result);
+    setSaved(true);
+    toast.success('Analysis saved to local history');
+  };
+
+  if (loading) {
+    return (
+      <DashboardLayout title="Wallet Analysis Result">
+        <div className="space-y-4">
+          <div className="h-36 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]" />
+          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  if (error || !result) {
+    return (
+      <DashboardLayout title="Wallet Analysis Result">
+        <ErrorState
+          title="Analysis Record Unavailable"
+          message={error ?? 'Could not find the requested wallet analysis.'}
+          onRetry={loadResult}
+          onUseDemo={() => {
+            setUseDemoMode(true);
+            navigate('/results/demo-anl-001');
+          }}
+        />
+      </DashboardLayout>
+    );
+  }
+
+  const network = getNetworkMeta(result.chain);
+  const isDemo = result.dataSource === 'demo';
+  const effectiveCategory = classifyRiskScore(result.riskScore, settings.riskThresholds);
+  const watched = isWatched(result.walletAddress, result.chain);
+
+  const handleToggleWatchlist = () => {
+    if (watched) {
+      removeWallet(result.walletAddress, result.chain);
+      toast.info('Removed wallet from watchlist');
+    } else {
+      addWallet({
+        walletAddress: result.walletAddress,
+        chain: result.chain,
+        label: `${effectiveCategory} Risk (${result.riskScore})`,
+      });
+      toast.success('Wallet saved to watchlist');
+    }
+  };
+
+  return (
+    <DashboardLayout
+      title="Wallet Analysis Result"
+      subtitle={`Detailed behavioral risk profile and transaction intelligence (${network.name})`}
+    >
+      <div className="space-y-6">
+        {/* Demo Mode Notice */}
+        {isDemo && <DemoBanner />}
+
+        {/* I. Report Actions Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-[#94A3B8]">
+            <span className="font-mono font-semibold text-slate-900 dark:text-[#F8FAFC]">
+              ID: {result.analysisId}
+            </span>
+            <span>•</span>
+            <span>
+              Source:{' '}
+              <strong className="text-slate-800 dark:text-slate-200">
+                {isDemo ? 'Illustrative Demo Dataset' : result.analysisSource || 'Backend ML API'}
+              </strong>
+            </span>
+            {result.modelVersion && (
+              <>
+                <span>•</span>
+                <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-300">
+                  {result.modelVersion}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#38BDF8] px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download PDF Report
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-[#1e293b]"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-[#14B8A6]" />
+              Export CSV
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleWatchlist}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+                watched
+                  ? 'border-[#38BDF8]/40 bg-[#38BDF8]/10 text-[#0284C7] dark:text-[#38BDF8]'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-[#1e293b]'
+              }`}
+            >
+              {watched ? (
+                <BookmarkCheck className="h-3.5 w-3.5" />
+              ) : (
+                <Bookmark className="h-3.5 w-3.5" />
+              )}
+              {watched ? 'On Watchlist' : 'Watchlist'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSaveAnalysis}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-[#1e293b]"
+            >
+              <BookmarkCheck className="h-3.5 w-3.5 text-[#14B8A6]" />
+              {saved ? 'Saved' : 'Save History'}
+            </button>
+
+            <Link
+              to="/analyze"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-[#1e293b]"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              Analyze Another
+            </Link>
+          </div>
+        </div>
+
+        {/* A. Wallet Overview + B. Risk Assessment Card */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* A. Wallet Overview */}
+          <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033] lg:col-span-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                Wallet Overview
+              </h2>
+              <span className="rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 text-xs font-medium text-[#14B8A6]">
+                {network.name}
+              </span>
+            </div>
+
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#263449] dark:bg-[#111827]">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+                Public Wallet Address
+              </span>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <p className="break-all font-mono text-xs font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  {result.walletAddress}
+                </p>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleCopyAddress}
+                    title="Copy wallet address"
+                    className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:text-slate-900 dark:border-[#263449] dark:bg-[#172033] dark:text-slate-300"
+                  >
+                    {copiedAddr ? (
+                      <Check className="h-3.5 w-3.5 text-[#22C55E]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                  {!isDemo && (
+                    <a
+                      href={`${network.explorerBaseUrl}/address/${result.walletAddress}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open in Explorer"
+                      className="rounded-md border border-slate-200 bg-white p-1.5 text-[#38BDF8] dark:border-[#263449] dark:bg-[#172033]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-[#263449]">
+                <dt className="text-slate-500 dark:text-[#94A3B8]">First Transaction</dt>
+                <dd className="mt-1 font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  {formatDateShort(result.firstTransactionDate)}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-[#263449]">
+                <dt className="text-slate-500 dark:text-[#94A3B8]">Last Transaction</dt>
+                <dd className="mt-1 font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  {formatDateShort(result.lastTransactionDate)}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-[#263449]">
+                <dt className="text-slate-500 dark:text-[#94A3B8]">Total Transactions</dt>
+                <dd className="mt-1 text-base font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+                  {result.totalTransactions}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-slate-200 p-3 dark:border-[#263449]">
+                <dt className="text-slate-500 dark:text-[#94A3B8]">Unique Counterparties</dt>
+                <dd className="mt-1 text-base font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+                  {result.uniqueCounterparties}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          {/* B. Risk Assessment Card */}
+          <div className="lg:col-span-7">
+            <RiskScoreCard
+              score={result.riskScore}
+              category={effectiveCategory}
+              analyzedAt={result.analyzedAt}
+              modelConfidence={result.modelConfidence}
+              modelVersion={result.modelVersion}
+              analysisSource={result.analysisSource}
+              mlStatus={result.mlStatus}
+              summaryNote={result.summaryNote}
+              thresholds={settings.riskThresholds}
+              dataSource={result.dataSource}
+            />
+          </div>
+        </div>
+
+        {/* D. Transaction Statistics */}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+              <span>Incoming Tx</span>
+              <ArrowDownLeft className="h-3.5 w-3.5 text-[#22C55E]" />
+            </div>
+            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+              {result.statistics.totalIncomingTx}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+              <span>Outgoing Tx</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-[#F59E0B]" />
+            </div>
+            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+              {result.statistics.totalOutgoingTx}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+            <span className="text-xs text-slate-500 dark:text-[#94A3B8]">Incoming Value</span>
+            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+              {formatEth(result.statistics.totalIncomingValueEth, 2)}{' '}
+              <span className="text-xs font-medium text-slate-500">{network.symbol}</span>
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+            <span className="text-xs text-slate-500 dark:text-[#94A3B8]">Outgoing Value</span>
+            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+              {formatEth(result.statistics.totalOutgoingValueEth, 2)}{' '}
+              <span className="text-xs font-medium text-slate-500">{network.symbol}</span>
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+              <span>Avg Tx Value</span>
+              <Layers className="h-3.5 w-3.5 text-[#38BDF8]" />
+            </div>
+            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+              {formatEth(result.statistics.averageTxValueEth, 2)}{' '}
+              <span className="text-xs font-medium text-slate-500">{network.symbol}</span>
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+              <span>Interactions</span>
+              <Users className="h-3.5 w-3.5 text-[#14B8A6]" />
+            </div>
+            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+              {result.statistics.uniqueCounterparties}
+            </p>
+          </div>
+        </div>
+
+        {/* C. Key Risk Insights */}
+        <section>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                Key Risk Insights
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                Evidence-backed behavioral indicators observed during analysis
+              </p>
+            </div>
+            {isDemo && (
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
+                Illustrative Sample Insights
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {result.insights.map((insight) => (
+              <InsightCard key={insight.id} insight={insight} isDemo={isDemo} />
+            ))}
+          </div>
+        </section>
+
+        {/* E. Transaction Timeline */}
+        <TransactionTimeline data={result.timeline} symbol={network.symbol} />
+
+        {/* G. Wallet Network Graph */}
+        <WalletNetworkGraph
+          nodes={result.networkGraph.nodes}
+          edges={result.networkGraph.edges}
+          chain={result.chain}
+          symbol={network.symbol}
+          isDemo={isDemo}
+        />
+
+        {/* H. Risk Breakdown */}
+        <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4 dark:border-[#263449]">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                Risk Factor Breakdown
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+                Behavioral and graph features evaluated by the analysis pipeline (qualitative /
+                evidence-based findings)
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+              <Info className="h-3.5 w-3.5 text-[#38BDF8]" />
+              <span>Model explanations only — no synthetic percentage attribution</span>
+            </div>
+          </div>
+
+          <div className="mt-4 divide-y divide-slate-200 dark:divide-[#263449]">
+            {result.riskBreakdown.map((item) => (
+              <div
+                key={item.factor}
+                className="flex flex-col justify-between gap-3 py-4 first:pt-1 last:pb-1 sm:flex-row sm:items-start"
+              >
+                <div className="max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                      {item.factor}
+                    </h3>
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-[#111827] dark:text-[#94A3B8]">
+                      {item.category}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-medium text-[#0284C7] dark:text-[#38BDF8]">
+                    Observed: {item.observation}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-[#94A3B8]">
+                    {item.explanation}
+                  </p>
+                </div>
+
+                <span
+                  className={`shrink-0 self-start rounded-full border px-2.5 py-0.5 text-xs font-medium ${FACTOR_STATUS_BADGE[item.status]}`}
+                >
+                  {FACTOR_STATUS_LABEL[item.status]}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* F. Transaction History Table */}
+        <TransactionTable
+          transactions={result.transactions}
+          chain={result.chain}
+          isDemo={isDemo}
+        />
+
+        {/* Academic Disclaimer */}
+        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-100/70 p-4 text-xs text-slate-600 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]">
+          <Scale className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+          <p className="leading-relaxed">
+            <strong className="text-slate-900 dark:text-[#F8FAFC]">
+              Responsible Interpretation Notice:
+            </strong>{' '}
+            Wallet Risk Analyzer is an academic machine learning project. Automated risk scores and
+            suspicious activity indicators represent statistical and structural patterns in public
+            transaction data and do not constitute proof of wrongdoing, fraud, or criminal intent.
+          </p>
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+}

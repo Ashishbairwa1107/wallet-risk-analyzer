@@ -1,0 +1,101 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { HomePage } from '@/pages/Home/HomePage';
+import { LoginPage } from '@/pages/Login/LoginPage';
+import { RegisterPage } from '@/pages/Register/RegisterPage';
+import { DashboardPage } from '@/pages/Dashboard/DashboardPage';
+import { AnalyzeWalletPage } from '@/pages/AnalyzeWallet/AnalyzeWalletPage';
+import { WalletResultPage } from '@/pages/WalletResult/WalletResultPage';
+import { HistoryPage } from '@/pages/History/HistoryPage';
+import { ComparePage } from '@/pages/Compare/ComparePage';
+import { ReportsPage } from '@/pages/Reports/ReportsPage';
+import { SettingsPage } from '@/pages/Settings/SettingsPage';
+import { TransactionExplorerPage } from '@/pages/Explorer/TransactionExplorerPage';
+import { WatchlistPage } from '@/pages/Watchlist/WatchlistPage';
+import { ModelEvaluationPage } from '@/pages/ModelEvaluation/ModelEvaluationPage';
+import { ProtectedRoute } from './ProtectedRoute';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/model-evaluation" element={<ModelEvaluationPage />} />
+
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/analyze"
+        element={
+          <ProtectedRoute>
+            <AnalyzeWalletPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/results/:analysisId"
+        element={
+          <ProtectedRoute>
+            <WalletResultPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/transactions"
+        element={
+          <ProtectedRoute>
+            <TransactionExplorerPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/watchlist"
+        element={
+          <ProtectedRoute>
+            <WatchlistPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/history"
+        element={
+          <ProtectedRoute>
+            <HistoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/compare"
+        element={
+          <ProtectedRoute>
+            <ComparePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reports"
+        element={
+          <ProtectedRoute>
+            <ReportsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          <ProtectedRoute>
+            <SettingsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

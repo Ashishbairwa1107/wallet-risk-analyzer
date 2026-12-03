@@ -1,0 +1,240 @@
+export type BlockchainNetworkId = 'ethereum' | 'polygon' | 'arbitrum' | 'bsc';
+
+export interface BlockchainNetwork {
+  id: BlockchainNetworkId;
+  name: string;
+  symbol: string;
+  explorerBaseUrl: string;
+  active: boolean;
+  statusLabel: string;
+}
+
+export type RiskCategory = 'Low' | 'Medium' | 'High' | 'Critical';
+
+export type InsightSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export interface RiskThresholds {
+  lowMax: number;      // e.g. 29 (0 - 29 => Low)
+  mediumMax: number;   // e.g. 59 (30 - 59 => Medium)
+  highMax: number;     // e.g. 79 (60 - 79 => High, >= 80 => Critical)
+}
+
+export interface RiskInsight {
+  id: string;
+  title: string;
+  severity: InsightSeverity;
+  description: string;
+  evidence: string;
+  observedPeriod: string;
+}
+
+export interface TransactionRecord {
+  hash: string;
+  timestamp: string;
+  from: string;
+  to: string;
+  valueEth: number;
+  direction: 'incoming' | 'outgoing';
+  blockNumber: number;
+  status: 'confirmed' | 'failed';
+  counterpartyLabel?: string;
+  flaggedCounterparty?: boolean;
+}
+
+export interface TimelinePoint {
+  date: string;
+  txCount: number;
+  volumeEth: number;
+  incomingCount: number;
+  outgoingCount: number;
+  incomingEth: number;
+  outgoingEth: number;
+}
+
+export interface NetworkGraphNode {
+  id: string;
+  label: string;
+  role: 'analyzed' | 'ordinary' | 'flagged';
+  txCount: number;
+  totalVolumeEth: number;
+  riskTag?: string;
+}
+
+export interface NetworkGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  direction: 'incoming' | 'outgoing' | 'bidirectional';
+  txCount: number;
+  totalVolumeEth: number;
+}
+
+export interface RiskFactorItem {
+  factor: string;
+  category: string;
+  observation: string;
+  status: 'normal' | 'elevated' | 'high_attention';
+  explanation: string;
+}
+
+export interface TransactionStatistics {
+  totalIncomingTx: number;
+  totalOutgoingTx: number;
+  totalIncomingValueEth: number;
+  totalOutgoingValueEth: number;
+  averageTxValueEth: number;
+  uniqueCounterparties: number;
+}
+
+export interface WalletAnalysisResult {
+  analysisId: string;
+  walletAddress: string;
+  chain: BlockchainNetworkId;
+  dataSource: 'backend' | 'demo';
+  analysisSource?: string;
+  analyzedAt: string;
+  firstTransactionDate: string;
+  lastTransactionDate: string;
+  totalTransactions: number;
+  uniqueCounterparties: number;
+  riskScore: number;
+  riskCategory: RiskCategory;
+  /** Only populated when backend returns a calibrated confidence score */
+  modelConfidence?: number | null;
+  modelVersion?: string;
+  mlStatus?: string;
+  disclaimer?: string;
+  summaryNote: string;
+  insights: RiskInsight[];
+  statistics: TransactionStatistics;
+  timeline: TimelinePoint[];
+  transactions: TransactionRecord[];
+  networkGraph: {
+    nodes: NetworkGraphNode[];
+    edges: NetworkGraphEdge[];
+  };
+  riskBreakdown: RiskFactorItem[];
+}
+
+export interface EllipticEvaluationMetrics {
+  precision?: number;
+  recall?: number;
+  f1_score?: number;
+  pr_auc?: number;
+  confusion_matrix?: number[][];
+  train_samples?: number;
+  test_samples?: number;
+  test_illicit_count?: number;
+  test_licit_count?: number;
+}
+
+export interface MlServiceModelsStatus {
+  ethereum_wallet_model_available?: boolean;
+  ethereum_wallet_model_version?: string;
+  elliptic_rf_model_available?: boolean;
+  elliptic_iforest_available?: boolean;
+  elliptic_model_version?: string;
+  elliptic_metrics?: EllipticEvaluationMetrics | null;
+  training_date?: string | null;
+}
+
+export interface SystemHealthResponse {
+  success: boolean;
+  service: string;
+  environment?: string;
+  database?: string;
+  blockchainProvider?: {
+    etherscanConfigured: boolean;
+    alchemyConfigured: boolean;
+    supportedLiveChains: string[];
+  };
+  mlService?: {
+    enabled: boolean;
+    status: string;
+    error?: string;
+    details?: {
+      status?: string;
+      service?: string;
+      models?: MlServiceModelsStatus;
+    };
+  };
+}
+
+export interface WatchlistEntry {
+  id: string;
+  walletAddress: string;
+  chain: BlockchainNetworkId;
+  label: string;
+  notes?: string;
+  addedAt: string;
+  alertThreshold: number;
+  monitoringPreference: 'manual' | 'planned_daily' | 'planned_realtime';
+}
+
+export interface AnalysisHistoryItem {
+  analysisId: string;
+  walletAddress: string;
+  chain: BlockchainNetworkId;
+  riskScore: number;
+  riskCategory: RiskCategory;
+  analyzedAt: string;
+  totalTransactions: number;
+  dataSource: 'backend' | 'demo';
+}
+
+export interface WalletComparisonResult {
+  walletA: WalletAnalysisResult;
+  walletB: WalletAnalysisResult;
+  behavioralSummary: string[];
+  dataSource: 'backend' | 'demo';
+}
+
+export interface ReportRecord {
+  reportId: string;
+  analysisId: string;
+  reportName: string;
+  walletAddress: string;
+  chain: BlockchainNetworkId;
+  analyzedAt: string;
+  riskScore: number;
+  riskCategory: RiskCategory;
+  dataSource: 'backend' | 'demo';
+}
+
+export interface DashboardMetrics {
+  totalWalletsAnalyzed: number;
+  highRiskWallets: number;
+  suspiciousTransactions: number;
+  totalAnalyses: number;
+  riskDistribution: { name: RiskCategory; value: number; color: string }[];
+  activityTrend: { date: string; totalAnalyses: number; flaggedIndicators: number }[];
+  volumeByDay: { day: string; volumeEth: number; txCount: number }[];
+  dataSource: 'backend' | 'demo';
+}
+
+export interface AnalyzeWalletRequest {
+  wallet_address: string;
+  chain: BlockchainNetworkId;
+}
+
+export interface CompareWalletsRequest {
+  wallet_a: string;
+  wallet_b: string;
+  chain: BlockchainNetworkId;
+}
+
+export interface UserProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  organization?: string;
+}
+
+export interface UserSettings {
+  defaultChain: BlockchainNetworkId;
+  emailNotifications: boolean;
+  highRiskAlerts: boolean;
+  weeklyDigest: boolean;
+  riskThresholds: RiskThresholds;
+}
