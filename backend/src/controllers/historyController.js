@@ -4,6 +4,7 @@ const Report = require('../models/Report');
 const { AppError } = require('../middleware/errorMiddleware');
 const { isValidObjectId } = require('../utils/validators');
 const { formatAnalysisResponse } = require('../services/walletAnalysisService');
+const { buildBehavioralTimeline } = require('../services/behavioralTimelineService');
 
 /**
  * GET /api/wallet/history
@@ -109,6 +110,60 @@ async function getAnalysisById(req, res, next) {
 }
 
 /**
+ * GET /api/wallet/:analysisId/timeline
+ * Aggregate transactions and detect behavioral timeline anomalies for a persisted analysis.
+ */
+async function getAnalysisTimeline(req, res, next) {
+  try {
+    const { analysisId } = req.params;
+    if (!isValidObjectId(analysisId)) {
+      return next(new AppError('Invalid analysis ID format.', 400));
+    }
+
+    const analysis = await WalletAnalysis.findById(analysisId).lean();
+    if (!analysis) {
+      return next(new AppError('Wallet analysis record not found.', 404));
+    }
+
+    if (analysis.userId.toString() !== req.user._id.toString()) {
+      return next(new AppError('You do not have permission to access this analysis record.', 403));
+    }
+
+    const range = ['24h', '7d', '30d', '90d', 'custom'].includes(req.query.range)
+      ? req.query.range
+      : '30d';
+    const txFilter = ['all', 'incoming', 'outgoing', 'suspicious'].includes(req.query.txFilter)
+      ? req.query.txFilter
+      : 'all';
+    const startDate = typeof req.query.startDate === 'string' ? req.query.startDate : undefined;
+    const endDate = typeof req.query.endDate === 'string' ? req.query.endDate : undefined;
+
+    const transactions = await Transaction.find({ analysisId: analysis._id })
+      .sort({ timestamp: 1 })
+      .lean();
+
+    const timelineResult = buildBehavioralTimeline({
+      transactions,
+      chain: analysis.blockchain,
+      range,
+      startDate,
+      endDate,
+      txFilter,
+    });
+
+    return res.status(200).json({
+      success: true,
+      analysisId,
+      walletAddress: analysis.walletAddress,
+      chain: analysis.blockchain,
+      ...timelineResult,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
  * DELETE /api/wallet/:analysisId
  * Delete a user's own saved analysis and associated transactions/report metadata.
  */
@@ -147,5 +202,6 @@ async function deleteAnalysis(req, res, next) {
 module.exports = {
   getHistory,
   getAnalysisById,
+  getAnalysisTimeline,
   deleteAnalysis,
 };

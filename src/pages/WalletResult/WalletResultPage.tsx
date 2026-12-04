@@ -21,7 +21,7 @@ import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
 import { RiskScoreCard } from '@/components/wallet/RiskScoreCard';
 import { InsightCard } from '@/components/wallet/InsightCard';
-import { TransactionTimeline } from '@/components/charts/TransactionTimeline';
+import { BehavioralTimeline } from '@/components/charts/BehavioralTimeline';
 import { TransactionTable } from '@/components/wallet/TransactionTable';
 import { WalletNetworkGraph } from '@/components/wallet/WalletNetworkGraph';
 import { useSettings } from '@/context/SettingsContext';
@@ -446,8 +446,13 @@ export function WalletResultPage() {
           </div>
         </section>
 
-        {/* E. Transaction Timeline */}
-        <TransactionTimeline data={result.timeline} symbol={network.symbol} />
+        {/* E. Behavioral Timeline */}
+        <BehavioralTimeline
+          analysisId={result.analysisId}
+          transactions={result.transactions}
+          chain={result.chain}
+          dataSource={result.dataSource}
+        />
 
         {/* G. Wallet Network Graph */}
         <WalletNetworkGraph

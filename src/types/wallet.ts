@@ -238,3 +238,105 @@ export interface UserSettings {
   weeklyDigest: boolean;
   riskThresholds: RiskThresholds;
 }
+
+export type TimelineDateRangePreset = '24h' | '7d' | '30d' | '90d' | 'custom';
+
+export type TimelineTxFilter = 'all' | 'incoming' | 'outgoing' | 'suspicious';
+
+export type TimelineGranularity = 'hourly' | 'daily' | 'weekly';
+
+export type BehavioralAnomalyType =
+  | 'volume_spike'
+  | 'rapid_transfer'
+  | 'frequency_shift'
+  | 'large_transaction'
+  | 'repeated_interval'
+  | 'activity_pattern_change';
+
+export type BehavioralEventClassification = 'anomaly' | 'suspicious';
+
+export type BehavioralSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export interface BehavioralTimelineEvent {
+  id: string;
+  type: BehavioralAnomalyType;
+  typeLabel: string;
+  classification: BehavioralEventClassification;
+  severity: BehavioralSeverity;
+  title: string;
+  timestamp: string;
+  bucketKey: string;
+  bucketLabel: string;
+  amountEth: number;
+  relatedTxCount: number;
+  intervalMinutes?: number | null;
+  primaryTxHash: string;
+  senderAddress: string;
+  receiverAddress: string;
+  relatedTransactions: TransactionRecord[];
+  reason: string;
+  comparisonMetric?: string;
+}
+
+export interface BehavioralTimelineBucket {
+  bucketKey: string;
+  label: string;
+  startIso: string;
+  endIso: string;
+  txCount: number;
+  incomingCount: number;
+  outgoingCount: number;
+  volumeEth: number;
+  incomingEth: number;
+  outgoingEth: number;
+  activityIntensity: number;
+  suspiciousCount: number;
+  anomalyCount: number;
+  hasAnomaly: boolean;
+  hasSuspicious: boolean;
+  maxSeverity: BehavioralSeverity | null;
+  eventIds: string[];
+  transactions: TransactionRecord[];
+}
+
+export interface BehavioralInsightItem {
+  id: string;
+  type: BehavioralAnomalyType | 'insufficient_history' | 'baseline_normal';
+  classification: BehavioralEventClassification | 'normal' | 'info';
+  message: string;
+  detail: string;
+  relatedEventId?: string;
+}
+
+export interface FrequencyComparisonSummary {
+  sufficientHistoricalData: boolean;
+  comparisonBasis: 'previous_period' | 'window_halves' | 'insufficient';
+  currentPeriodTxCount: number;
+  previousPeriodTxCount: number | null;
+  frequencyChangePct: number | null;
+  currentPeriodVolumeEth: number;
+  previousPeriodVolumeEth: number | null;
+  volumeChangePct: number | null;
+  insufficientReason?: string;
+}
+
+export interface BehavioralTimelineFilterState {
+  rangePreset: TimelineDateRangePreset;
+  customStart?: string;
+  customEnd?: string;
+  txFilter: TimelineTxFilter;
+}
+
+export interface BehavioralTimelineResult {
+  granularity: TimelineGranularity;
+  rangeStartIso: string;
+  rangeEndIso: string;
+  totalFilteredTx: number;
+  totalBaselineTx: number;
+  buckets: BehavioralTimelineBucket[];
+  events: BehavioralTimelineEvent[];
+  insights: BehavioralInsightItem[];
+  frequencyComparison: FrequencyComparisonSummary;
+  suspiciousTxHashes: string[];
+  dataSource: 'backend' | 'demo';
+}

@@ -2,6 +2,8 @@ import { apiClient, ApiError, isApiConfigured } from './api';
 import {
   AnalysisHistoryItem,
   AnalyzeWalletRequest,
+  BehavioralTimelineFilterState,
+  BehavioralTimelineResult,
   BlockchainNetworkId,
   DashboardMetrics,
   ReportRecord,
@@ -21,6 +23,7 @@ import {
   PRIMARY_DEMO_WALLET,
 } from '@/data/demoData';
 import { classifyRiskScore, DEFAULT_RISK_THRESHOLDS } from '@/utils/formatters';
+import { buildBehavioralTimeline } from '@/utils/behavioralTimeline';
 import { generateWalletAnalysisPdf } from '@/utils/pdfReport';
 
 const SAVED_HISTORY_KEY = 'wra_saved_demo_history';
@@ -382,6 +385,58 @@ export async function getExplorerTransactions(
   return collected.sort(
     (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
+}
+
+const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
+
+export interface BehavioralTimelineParams {
+  analysisId: string;
+  transactions: TransactionRecord[];
+  symbol: string;
+  dataSource: 'backend' | 'demo';
+  filter: BehavioralTimelineFilterState;
+}
+
+/**
+ * Fetches server-aggregated behavioral timeline for persisted backend analyses,
+ * or computes it deterministically from observed transactions for demo/ephemeral runs.
+ */
+export async function getBehavioralTimeline(
+  params: BehavioralTimelineParams,
+  options: ServiceOptions = {}
+): Promise<BehavioralTimelineResult> {
+  const { analysisId, transactions, symbol, dataSource, filter } = params;
+  const hasAuthToken =
+    typeof window !== 'undefined' && Boolean(localStorage.getItem('wra_auth_token'));
+
+  const canUseBackendEndpoint =
+    !options.useDemoMode &&
+    dataSource === 'backend' &&
+    isApiConfigured() &&
+    OBJECT_ID_REGEX.test(analysisId) &&
+    hasAuthToken;
+
+  if (canUseBackendEndpoint) {
+    const query: Record<string, string> = {
+      range: filter.rangePreset,
+      txFilter: filter.txFilter,
+    };
+    if (filter.rangePreset === 'custom' && filter.customStart && filter.customEnd) {
+      query.startDate = filter.customStart;
+      query.endDate = filter.customEnd;
+    }
+
+    const { data } = await apiClient.get<BehavioralTimelineResult>(
+      `/api/wallet/${analysisId}/timeline`,
+      { params: query }
+    );
+    return { ...data, dataSource: 'backend' };
+  }
+
+  return buildBehavioralTimeline(transactions, filter, {
+    symbol,
+    dataSource,
+  });
 }
 
 export { PRIMARY_DEMO_WALLET, LOW_RISK_DEMO_WALLET };
