@@ -281,6 +281,100 @@ const options = {
           },
         },
       },
+      '/api/watchlist': {
+        get: {
+          tags: ['Watchlist'],
+          summary: 'List saved watchlist wallets for the authenticated user with latest analysis summary',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { name: 'search', in: 'query', schema: { type: 'string' } },
+            { name: 'blockchain', in: 'query', schema: { type: 'string' } },
+            { name: 'riskCategory', in: 'query', schema: { type: 'string', enum: ['Low', 'Medium', 'High', 'Critical', 'Not Analyzed'] } },
+            { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['createdAt', 'lastAnalyzed', 'riskScore'], default: 'createdAt' } },
+            { name: 'order', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'desc' } },
+          ],
+          responses: {
+            200: { description: 'Saved watchlist wallets and summary metrics' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+        post: {
+          tags: ['Watchlist'],
+          summary: 'Save a blockchain wallet address to the user watchlist',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['walletAddress'],
+                  properties: {
+                    walletAddress: { type: 'string', example: '0x7a3d91b4c2e8f0519a6d33b8472e1c4095f1e28a' },
+                    blockchain: { type: 'string', enum: ['ethereum', 'polygon', 'arbitrum', 'bsc'], default: 'ethereum' },
+                    label: { type: 'string', example: 'Treasury Hot Wallet' },
+                    notes: { type: 'string', example: 'Monitor manually after large transfers.' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: { description: 'Wallet added to watchlist' },
+            400: { description: 'Invalid wallet address or payload' },
+            401: { description: 'Unauthorized' },
+            409: { description: 'Duplicate wallet entry for user and blockchain' },
+          },
+        },
+      },
+      '/api/watchlist/{id}': {
+        get: {
+          tags: ['Watchlist'],
+          summary: 'Get a single saved watchlist wallet and its latest available analyses (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Watchlist entry and recent analysis history' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Watchlist entry not found' },
+          },
+        },
+        put: {
+          tags: ['Watchlist'],
+          summary: 'Update custom label and notes for a watchlist entry (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    label: { type: 'string' },
+                    notes: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Watchlist entry updated' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+        delete: {
+          tags: ['Watchlist'],
+          summary: 'Remove a wallet from the watchlist without deleting analysis history (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Watchlist entry removed' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+      },
     },
   },
   apis: [],

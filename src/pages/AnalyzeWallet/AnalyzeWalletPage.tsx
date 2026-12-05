@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Database, Play, SearchCheck, ShieldAlert, Sparkles } from 'lucide-react';
+import { BookmarkPlus, Database, Play, SearchCheck, ShieldAlert, Sparkles } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { WalletInput } from '@/components/wallet/WalletInput';
 import { BlockchainSelector } from '@/components/wallet/BlockchainSelector';
 import { ANALYSIS_STAGES, LoadingAnalysis } from '@/components/wallet/LoadingAnalysis';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
+import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { useSettings } from '@/context/SettingsContext';
+import { useWatchlist } from '@/context/WatchlistContext';
 import { BlockchainNetworkId } from '@/types/wallet';
 import { validateWalletAddress } from '@/utils/validators';
 import { analyzeWallet, saveAnalysisLocally } from '@/services/walletService';
@@ -40,6 +42,7 @@ const SAMPLE_PRESETS = [
 export function AnalyzeWalletPage() {
   const [searchParams] = useSearchParams();
   const { settings, useDemoMode, setUseDemoMode } = useSettings();
+  const { refreshWatchlist } = useWatchlist();
 
   const [address, setAddress] = useState(searchParams.get('address') ?? '');
   const [chain, setChain] = useState<BlockchainNetworkId>(
@@ -49,6 +52,7 @@ export function AnalyzeWalletPage() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [stageIndex, setStageIndex] = useState(0);
+  const [watchlistModalOpen, setWatchlistModalOpen] = useState(false);
 
   const navigate = useNavigate();
   const apiReady = isApiConfigured();
@@ -79,6 +83,7 @@ export function AnalyzeWalletPage() {
       );
 
       await saveAnalysisLocally(result);
+      await refreshWatchlist();
       await new Promise((r) => setTimeout(r, 220));
 
       toast.success(
@@ -228,6 +233,16 @@ export function AnalyzeWalletPage() {
               <Sparkles className="h-4 w-4 text-[#38BDF8]" />
               Sample Wallet
             </button>
+
+            <button
+              type="button"
+              disabled={analyzing}
+              onClick={() => setWatchlistModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:border-[#38BDF8] hover:text-[#0284C7] disabled:opacity-60 dark:border-[#263449] dark:bg-[#111827] dark:text-[#F8FAFC] dark:hover:text-[#38BDF8]"
+            >
+              <BookmarkPlus className="h-4 w-4 text-[#14B8A6]" />
+              Add to Watchlist
+            </button>
           </div>
         </form>
 
@@ -293,6 +308,13 @@ export function AnalyzeWalletPage() {
           </p>
         </div>
       </div>
+
+      <AddToWatchlistModal
+        open={watchlistModalOpen}
+        onClose={() => setWatchlistModalOpen(false)}
+        initialAddress={address.trim()}
+        initialChain={chain}
+      />
     </DashboardLayout>
   );
 }

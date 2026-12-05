@@ -36,7 +36,7 @@ const NAV_GROUPS = [
   {
     heading: 'Monitoring & Records',
     items: [
-      { to: '/watchlist', label: 'Watchlist', icon: Bookmark, showWatchCount: true },
+      { to: '/watchlist', label: 'Wallet Watchlist', icon: Bookmark, showWatchCount: true },
       { to: '/history', label: 'Analysis History', icon: History },
       { to: '/reports', label: 'PDF Reports', icon: FileText },
     ],

@@ -40,7 +40,8 @@ Wallet Risk Analyzer is an academic machine learning blockchain analytics fronte
 6. **Analysis History (`/history`)**: Search, date range filters, risk category filter, pagination, view report, and delete confirmation modal.
 7. **Compare Wallets (`/compare`)**: Side-by-side Wallet A vs Wallet B risk comparison, grouped metric bar chart, and behavioral summary.
 8. **Reports (`/reports`)**: Report catalog and real PDF export with academic limitations disclaimer.
-9. **Settings (`/settings`)**: Profile settings, theme preference, default network, explicit Demo Mode toggle, configurable risk score thresholds, notifications, and change password UI.
+9. **Wallet Watchlist (`/watchlist`, `/watchlist/:id`)**: MongoDB-backed personal watchlist to save, search, filter, sort, label, annotate, inspect, and manually re-analyze blockchain wallet addresses, with summary cards and latest `WalletAnalysis` integration.
+10. **Settings (`/settings`)**: Profile settings, theme preference, default network, explicit Demo Mode toggle, configurable risk score thresholds, notifications, and change password UI.
 
 ---
 
@@ -73,3 +74,8 @@ Set `VITE_API_BASE_URL` in `.env` to connect your backend ML service. Expected e
 - `POST /api/wallet/compare` — `{ "wallet_a": "0x...", "wallet_b": "0x...", "chain": "ethereum" }`
 - `GET /api/wallet/report/:analysisId`
 - `GET /api/dashboard/metrics`
+- `POST /api/watchlist` — `{ "walletAddress": "0x...", "blockchain": "ethereum", "label"?: "...", "notes"?: "..." }`
+- `GET /api/watchlist` — Supports `?search=&blockchain=&riskCategory=&sortBy=&order=`
+- `GET /api/watchlist/:id`
+- `PUT /api/watchlist/:id` — `{ "label"?: "...", "notes"?: "..." }`
+- `DELETE /api/watchlist/:id`

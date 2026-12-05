@@ -1,128 +1,140 @@
-import React, { createContext, useContext, useState } from 'react';
-import { BlockchainNetworkId, WatchlistEntry } from '@/types/wallet';
-import { PRIMARY_DEMO_WALLET, SECONDARY_DEMO_WALLET } from '@/data/demoData';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  BlockchainNetworkId,
+  CreateWatchlistPayload,
+  UpdateWatchlistPayload,
+  WatchlistEntry,
+  WatchlistSummary,
+} from '@/types/wallet';
+import { useAuth } from '@/context/AuthContext';
+import { useSettings } from '@/context/SettingsContext';
+import { isApiConfigured } from '@/services/api';
+import {
+  createWatchlistEntry,
+  deleteWatchlistEntry,
+  listWatchlist,
+  updateWatchlistEntry,
+} from '@/services/watchlistService';
 
 interface WatchlistContextValue {
   items: WatchlistEntry[];
-  addWallet: (entry: {
-    walletAddress: string;
-    chain: BlockchainNetworkId;
-    label?: string;
-    notes?: string;
-    alertThreshold?: number;
-    monitoringPreference?: WatchlistEntry['monitoringPreference'];
-  }) => { added: boolean; reason?: string };
-  removeWallet: (walletAddress: string, chain?: BlockchainNetworkId) => void;
-  updateWallet: (id: string, updates: Partial<WatchlistEntry>) => void;
-  isWatched: (walletAddress: string, chain?: BlockchainNetworkId) => boolean;
+  summary: WatchlistSummary;
+  loading: boolean;
+  error: string | null;
+  refreshWatchlist: () => Promise<void>;
+  addWallet: (payload: CreateWatchlistPayload) => Promise<WatchlistEntry>;
+  updateWallet: (id: string, updates: UpdateWatchlistPayload) => Promise<WatchlistEntry>;
+  removeWallet: (id: string) => Promise<void>;
+  isWatched: (walletAddress: string, blockchain?: BlockchainNetworkId) => boolean;
+  findWatchedEntry: (
+    walletAddress: string,
+    blockchain?: BlockchainNetworkId
+  ) => WatchlistEntry | undefined;
 }
 
-const WATCHLIST_STORAGE_KEY = 'wra_watchlist_entries';
-
-const DEFAULT_WATCHLIST: WatchlistEntry[] = [
-  {
-    id: 'wl-demo-1',
-    walletAddress: PRIMARY_DEMO_WALLET,
-    chain: 'ethereum',
-    label: 'Sample Pass-Through Wallet',
-    notes: 'Illustrative high-risk pass-through profile for demonstration.',
-    addedAt: '2026-12-01T10:20:00Z',
-    alertThreshold: 60,
-    monitoringPreference: 'manual',
-  },
-  {
-    id: 'wl-demo-2',
-    walletAddress: SECONDARY_DEMO_WALLET,
-    chain: 'ethereum',
-    label: 'Sample DeFi Relay Exposure',
-    notes: 'Illustrative medium-risk profile with indirect relay link.',
-    addedAt: '2026-11-30T16:45:00Z',
-    alertThreshold: 60,
-    monitoringPreference: 'manual',
-  },
-];
+const EMPTY_SUMMARY: WatchlistSummary = {
+  totalSaved: 0,
+  highCriticalRisk: 0,
+  notAnalyzed: 0,
+  recentlyAdded: 0,
+};
 
 const WatchlistContext = createContext<WatchlistContextValue | undefined>(undefined);
 
 export function WatchlistProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<WatchlistEntry[]>(() => {
+  const { isAuthenticated, isDemoSession } = useAuth();
+  const { useDemoMode } = useSettings();
+
+  const [items, setItems] = useState<WatchlistEntry[]>([]);
+  const [summary, setSummary] = useState<WatchlistSummary>(EMPTY_SUMMARY);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const effectiveDemoMode = useDemoMode || (!isAuthenticated && isDemoSession) || !isApiConfigured();
+
+  const refreshWatchlist = useCallback(async () => {
+    if (!isAuthenticated && !effectiveDemoMode) {
+      setItems([]);
+      setSummary(EMPTY_SUMMARY);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
     try {
-      const raw = localStorage.getItem(WATCHLIST_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as WatchlistEntry[];
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // ignore storage errors
+      const res = await listWatchlist({}, { useDemoMode: effectiveDemoMode });
+      setItems(res.items);
+      setSummary(res.summary);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load watchlist.');
+    } finally {
+      setLoading(false);
     }
-    return DEFAULT_WATCHLIST;
-  });
+  }, [isAuthenticated, effectiveDemoMode]);
 
-  const persist = (next: WatchlistEntry[]) => {
-    setItems(next);
-    try {
-      localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage errors
-    }
-  };
+  useEffect(() => {
+    refreshWatchlist();
+  }, [refreshWatchlist]);
 
-  const isWatched = (walletAddress: string, chain?: BlockchainNetworkId) => {
-    const normalized = walletAddress.trim().toLowerCase();
-    return items.some(
-      (item) =>
-        item.walletAddress.toLowerCase() === normalized && (!chain || item.chain === chain)
-    );
-  };
-
-  const addWallet: WatchlistContextValue['addWallet'] = ({
-    walletAddress,
-    chain,
-    label,
-    notes,
-    alertThreshold = 60,
-    monitoringPreference = 'manual',
-  }) => {
-    const trimmed = walletAddress.trim();
-    if (isWatched(trimmed, chain)) {
-      return { added: false, reason: 'Wallet is already on your watchlist for this network.' };
-    }
-
-    const newEntry: WatchlistEntry = {
-      id: `wl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      walletAddress: trimmed,
-      chain,
-      label: label?.trim() || `${trimmed.slice(0, 8)}...${trimmed.slice(-4)}`,
-      notes: notes?.trim(),
-      addedAt: new Date().toISOString(),
-      alertThreshold,
-      monitoringPreference,
-    };
-
-    persist([newEntry, ...items]);
-    return { added: true };
-  };
-
-  const removeWallet = (walletAddress: string, chain?: BlockchainNetworkId) => {
-    const normalized = walletAddress.trim().toLowerCase();
-    persist(
-      items.filter(
+  const findWatchedEntry = useCallback(
+    (walletAddress: string, blockchain?: BlockchainNetworkId) => {
+      const normalized = walletAddress.trim().toLowerCase();
+      if (!normalized) return undefined;
+      return items.find(
         (item) =>
-          !(
-            item.walletAddress.toLowerCase() === normalized &&
-            (!chain || item.chain === chain)
-          )
-      )
-    );
+          item.walletAddress.toLowerCase() === normalized &&
+          (!blockchain || item.blockchain === blockchain)
+      );
+    },
+    [items]
+  );
+
+  const isWatched = useCallback(
+    (walletAddress: string, blockchain?: BlockchainNetworkId) =>
+      Boolean(findWatchedEntry(walletAddress, blockchain)),
+    [findWatchedEntry]
+  );
+
+  const addWallet = async (payload: CreateWatchlistPayload): Promise<WatchlistEntry> => {
+    const created = await createWatchlistEntry(payload, {
+      useDemoMode: effectiveDemoMode,
+    });
+    await refreshWatchlist();
+    return created;
   };
 
-  const updateWallet = (id: string, updates: Partial<WatchlistEntry>) => {
-    persist(items.map((item) => (item.id === id ? { ...item, ...updates } : item)));
+  const updateWallet = async (
+    id: string,
+    updates: UpdateWatchlistPayload
+  ): Promise<WatchlistEntry> => {
+    const updated = await updateWatchlistEntry(id, updates, {
+      useDemoMode: effectiveDemoMode,
+    });
+    await refreshWatchlist();
+    return updated;
+  };
+
+  const removeWallet = async (id: string): Promise<void> => {
+    await deleteWatchlistEntry(id, { useDemoMode: effectiveDemoMode });
+    await refreshWatchlist();
   };
 
   return (
     <WatchlistContext.Provider
-      value={{ items, addWallet, removeWallet, updateWallet, isWatched }}
+      value={{
+        items,
+        summary,
+        loading,
+        error,
+        refreshWatchlist,
+        addWallet,
+        updateWallet,
+        removeWallet,
+        isWatched,
+        findWatchedEntry,
+      }}
     >
       {children}
     </WatchlistContext.Provider>

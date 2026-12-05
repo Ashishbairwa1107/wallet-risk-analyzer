@@ -83,6 +83,7 @@ VITE_API_BASE_URL=http://localhost:5000
 - **`walletanalyses`**: `userId`, `walletAddress`, `blockchain`, `riskScore`, `riskLevel`, `riskCategory`, `confidence`, `analysisSource`, `totalTransactions`, `incomingTransactions`, `outgoingTransactions`, `incomingValue`, `outgoingValue`, `averageTransactionValue`, `uniqueCounterparties`, `suspiciousIndicators`, `featureSummary`, `analysisPeriod`, `timeline`, `networkGraph`, `riskBreakdown`, `modelVersion`, `mlStatus`, `disclaimer`, `createdAt`. Indexed on `userId`, `walletAddress`, `blockchain`, `createdAt`.
 - **`transactions`**: `analysisId`, `transactionHash`, `fromAddress`, `toAddress`, `value`, `timestamp`, `blockNumber`, `direction`, `status`, `createdAt`. Indexed on `analysisId` and `transactionHash`; capped at 200 recent transactions per analysis.
 - **`reports`**: `userId`, `analysisId`, `reportName`, `reportType`, `filePath`, `createdAt`. PDF binaries are written to `backend/reports/` on disk rather than stored inside MongoDB documents.
+- **`watchlists`**: `userId`, `walletAddress` (normalized lowercase), `blockchain`, `label`, `notes`, `monitoringStatus`, `createdAt`, `updatedAt`. Compound unique index on `{ userId, walletAddress, blockchain }` prevents duplicate entries per user and network.
 
 ---
 
@@ -111,6 +112,13 @@ Interactive Swagger/OpenAPI documentation is available at `http://localhost:5000
 - `GET /api/dashboard/metrics` — Aggregates real user KPIs, risk distribution, activity trend, and daily volume from MongoDB.
 - `GET /api/wallet/reports` — Lists user's available report metadata records.
 - `GET /api/wallet/report/:analysisId` — Generates and streams a downloadable PDF report (`application/pdf`).
+
+### Wallet Watchlist (Auth Required + Owner-Scoped)
+- `POST /api/watchlist` — Adds a validated wallet address (`{ walletAddress, blockchain, label?, notes? }`) to the user's watchlist (`201`). Returns `409` on duplicate `(userId, walletAddress, blockchain)`.
+- `GET /api/watchlist` — Lists saved watchlist entries joined with the user's latest completed `WalletAnalysis` (`latestRiskScore`, `latestRiskCategory`, `lastAnalyzedAt`, `analysisCount`, `status`) and summary counts. Supports `?search=&blockchain=&riskCategory=&sortBy=&order=`.
+- `GET /api/watchlist/:id` — Returns one saved watchlist entry and its recent `WalletAnalysis` history (`403` if not owner).
+- `PUT /api/watchlist/:id` — Updates custom `label` and `notes` for an owned watchlist entry.
+- `DELETE /api/watchlist/:id` — Removes a wallet from the watchlist without deleting historical `WalletAnalysis` records.
 
 ---
 

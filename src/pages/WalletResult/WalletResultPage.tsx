@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Bookmark,
   BookmarkCheck,
+  BookmarkPlus,
   Check,
   Copy,
   Download,
@@ -24,6 +24,7 @@ import { InsightCard } from '@/components/wallet/InsightCard';
 import { BehavioralTimeline } from '@/components/charts/BehavioralTimeline';
 import { TransactionTable } from '@/components/wallet/TransactionTable';
 import { WalletNetworkGraph } from '@/components/wallet/WalletNetworkGraph';
+import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
 import {
@@ -59,7 +60,7 @@ export function WalletResultPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { settings, useDemoMode, setUseDemoMode } = useSettings();
-  const { isWatched, addWallet, removeWallet } = useWatchlist();
+  const { findWatchedEntry } = useWatchlist();
 
   const stateResult = (location.state as { result?: WalletAnalysisResult } | null)?.result;
 
@@ -68,6 +69,7 @@ export function WalletResultPage() {
   const [error, setError] = useState<string | null>(null);
   const [copiedAddr, setCopiedAddr] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [watchlistModalOpen, setWatchlistModalOpen] = useState(false);
 
   const loadResult = async () => {
     setLoading(true);
@@ -164,19 +166,14 @@ export function WalletResultPage() {
   const network = getNetworkMeta(result.chain);
   const isDemo = result.dataSource === 'demo';
   const effectiveCategory = classifyRiskScore(result.riskScore, settings.riskThresholds);
-  const watched = isWatched(result.walletAddress, result.chain);
+  const watchedEntry = findWatchedEntry(result.walletAddress, result.chain);
+  const watched = Boolean(watchedEntry);
 
-  const handleToggleWatchlist = () => {
-    if (watched) {
-      removeWallet(result.walletAddress, result.chain);
-      toast.info('Removed wallet from watchlist');
+  const handleWatchlistClick = () => {
+    if (watchedEntry) {
+      navigate(`/watchlist/${watchedEntry.id}`);
     } else {
-      addWallet({
-        walletAddress: result.walletAddress,
-        chain: result.chain,
-        label: `${effectiveCategory} Risk (${result.riskScore})`,
-      });
-      toast.success('Wallet saved to watchlist');
+      setWatchlistModalOpen(true);
     }
   };
 
@@ -233,19 +230,19 @@ export function WalletResultPage() {
 
             <button
               type="button"
-              onClick={handleToggleWatchlist}
+              onClick={handleWatchlistClick}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
                 watched
                   ? 'border-[#38BDF8]/40 bg-[#38BDF8]/10 text-[#0284C7] dark:text-[#38BDF8]'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-[#1e293b]'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#38BDF8] hover:text-[#0284C7] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 dark:hover:text-[#38BDF8]'
               }`}
             >
               {watched ? (
                 <BookmarkCheck className="h-3.5 w-3.5" />
               ) : (
-                <Bookmark className="h-3.5 w-3.5" />
+                <BookmarkPlus className="h-3.5 w-3.5 text-[#14B8A6]" />
               )}
-              {watched ? 'On Watchlist' : 'Watchlist'}
+              {watched ? 'On Watchlist' : 'Add to Watchlist'}
             </button>
 
             <button
@@ -534,6 +531,13 @@ export function WalletResultPage() {
           </p>
         </div>
       </div>
+
+      <AddToWatchlistModal
+        open={watchlistModalOpen}
+        onClose={() => setWatchlistModalOpen(false)}
+        initialAddress={result.walletAddress}
+        initialChain={result.chain}
+      />
     </DashboardLayout>
   );
 }

@@ -160,15 +160,66 @@ export interface SystemHealthResponse {
   };
 }
 
+export interface WatchlistLatestAnalysis {
+  analysisId: string;
+  riskScore: number;
+  riskLevel?: string;
+  riskCategory: RiskCategory;
+  analyzedAt: string;
+  totalTransactions: number;
+  analysisSource?: string;
+}
+
 export interface WatchlistEntry {
   id: string;
   walletAddress: string;
+  blockchain: BlockchainNetworkId;
   chain: BlockchainNetworkId;
   label: string;
   notes?: string;
+  monitoringStatus: 'manual';
+  createdAt: string;
+  updatedAt: string;
   addedAt: string;
-  alertThreshold: number;
-  monitoringPreference: 'manual' | 'planned_daily' | 'planned_realtime';
+  analysisCount: number;
+  lastAnalyzedAt: string | null;
+  latestRiskScore: number | null;
+  latestRiskCategory: RiskCategory | null;
+  latestAnalysisId: string | null;
+  latestAnalysis: WatchlistLatestAnalysis | null;
+  status: 'Analyzed' | 'Not Analyzed';
+}
+
+export interface WatchlistSummary {
+  totalSaved: number;
+  highCriticalRisk: number;
+  notAnalyzed: number;
+  recentlyAdded: number;
+}
+
+export interface WatchlistListResponse {
+  success: boolean;
+  total: number;
+  summary: WatchlistSummary;
+  items: WatchlistEntry[];
+}
+
+export interface WatchlistDetailResponse {
+  success: boolean;
+  item: WatchlistEntry;
+  recentAnalyses: AnalysisHistoryItem[];
+}
+
+export interface CreateWatchlistPayload {
+  walletAddress: string;
+  blockchain: BlockchainNetworkId;
+  label?: string;
+  notes?: string;
+}
+
+export interface UpdateWatchlistPayload {
+  label?: string;
+  notes?: string;
 }
 
 export interface AnalysisHistoryItem {

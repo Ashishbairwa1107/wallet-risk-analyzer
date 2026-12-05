@@ -14,6 +14,7 @@ const compareRoutes = require('./routes/compareRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const historyRoutes = require('./routes/historyRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
+const watchlistRoutes = require('./routes/watchlistRoutes');
 const { checkMlServiceHealth } = require('./services/mlService');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
@@ -100,6 +101,7 @@ app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 // Application Routes (ordered so static /wallet/* paths precede /:analysisId)
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/watchlist', watchlistRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/wallet', compareRoutes);
 app.use('/api/wallet', reportRoutes);

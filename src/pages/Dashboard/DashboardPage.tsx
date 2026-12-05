@@ -7,6 +7,7 @@ import {
   BarChart3,
   Bookmark,
   BookmarkCheck,
+  BookmarkPlus,
   Eye,
   Search,
   ShieldAlert,
@@ -22,18 +23,26 @@ import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
 import { CopyButton } from '@/components/common/CopyButton';
+import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { DashboardSkeleton } from '@/components/common/Skeleton';
+import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
 import { getAnalysisHistory, getDashboardMetrics } from '@/services/walletService';
-import { AnalysisHistoryItem, DashboardMetrics, RiskCategory } from '@/types/wallet';
+import {
+  AnalysisHistoryItem,
+  BlockchainNetworkId,
+  DashboardMetrics,
+  RiskCategory,
+  WatchlistEntry,
+} from '@/types/wallet';
 import { formatDateTime, shortenAddress } from '@/utils/formatters';
 import { getNetworkMeta } from '@/utils/validators';
 import { toast } from 'sonner';
 
 export function DashboardPage() {
   const { useDemoMode, setUseDemoMode, settings } = useSettings();
-  const { isWatched, addWallet, removeWallet } = useWatchlist();
+  const { isWatched, findWatchedEntry, removeWallet } = useWatchlist();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [recentAnalyses, setRecentAnalyses] = useState<AnalysisHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +51,11 @@ export function DashboardPage() {
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState<'All' | RiskCategory>('All');
   const [page, setPage] = useState(1);
+  const [watchlistModalTarget, setWatchlistModalTarget] = useState<{
+    address?: string;
+    chain?: BlockchainNetworkId;
+  } | null>(null);
+  const [removeWatchlistTarget, setRemoveWatchlistTarget] = useState<WatchlistEntry | null>(null);
   const pageSize = 5;
   const navigate = useNavigate();
 
@@ -91,16 +105,28 @@ export function DashboardPage() {
   }, [filtered, page]);
 
   const toggleWatchlist = (item: AnalysisHistoryItem) => {
-    if (isWatched(item.walletAddress, item.chain)) {
-      removeWallet(item.walletAddress, item.chain);
-      toast.info(`Removed ${shortenAddress(item.walletAddress)} from watchlist`);
+    const existing = findWatchedEntry(item.walletAddress, item.chain);
+    if (existing) {
+      setRemoveWatchlistTarget(existing);
     } else {
-      addWallet({
-        walletAddress: item.walletAddress,
+      setWatchlistModalTarget({
+        address: item.walletAddress,
         chain: item.chain,
-        label: `${item.riskCategory} Risk (${item.riskScore})`,
       });
-      toast.success(`Added ${shortenAddress(item.walletAddress)} to watchlist`);
+    }
+  };
+
+  const handleConfirmRemoveWatchlist = async () => {
+    if (!removeWatchlistTarget) return;
+    try {
+      await removeWallet(removeWatchlistTarget.id);
+      toast.success(
+        `Removed ${shortenAddress(removeWatchlistTarget.walletAddress)} from watchlist`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to remove wallet from watchlist');
+    } finally {
+      setRemoveWatchlistTarget(null);
     }
   };
 
@@ -221,13 +247,23 @@ export function DashboardPage() {
                   </div>
                 </div>
 
-                <Link
-                  to="/watchlist"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-[#38BDF8] hover:text-[#38BDF8] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
-                >
-                  <Bookmark className="h-3.5 w-3.5" />
-                  Manage Watchlist
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWatchlistModalTarget({})}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-[#38BDF8] hover:text-[#38BDF8] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
+                  >
+                    <BookmarkPlus className="h-3.5 w-3.5 text-[#14B8A6]" />
+                    Add to Watchlist
+                  </button>
+                  <Link
+                    to="/watchlist"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-[#38BDF8] hover:text-[#38BDF8] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
+                  >
+                    <Bookmark className="h-3.5 w-3.5" />
+                    Manage Watchlist
+                  </Link>
+                </div>
               </div>
 
               {recentSuspicious.length === 0 ? (
@@ -448,6 +484,29 @@ export function DashboardPage() {
           </>
         )}
       </div>
+
+      <AddToWatchlistModal
+        open={Boolean(watchlistModalTarget)}
+        onClose={() => setWatchlistModalTarget(null)}
+        initialAddress={watchlistModalTarget?.address}
+        initialChain={watchlistModalTarget?.chain}
+      />
+
+      <ConfirmationModal
+        open={Boolean(removeWatchlistTarget)}
+        title="Remove Wallet from Watchlist"
+        description={
+          removeWatchlistTarget
+            ? `Remove ${
+                removeWatchlistTarget.label || shortenAddress(removeWatchlistTarget.walletAddress)
+              } from your personal watchlist? Historical analysis records will NOT be deleted.`
+            : ''
+        }
+        confirmLabel="Remove Wallet"
+        variant="danger"
+        onConfirm={handleConfirmRemoveWatchlist}
+        onCancel={() => setRemoveWatchlistTarget(null)}
+      />
     </DashboardLayout>
   );
 }
