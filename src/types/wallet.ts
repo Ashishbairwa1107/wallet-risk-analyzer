@@ -274,12 +274,73 @@ export interface CompareWalletsRequest {
   chain: BlockchainNetworkId;
 }
 
+export interface NotificationPreferences {
+  analysisCompleted: boolean;
+  highRisk: boolean;
+  reportGenerated: boolean;
+}
+
+export type NotificationType = 'analysis_completed' | 'high_risk' | 'report_generated';
+
+export interface NotificationIndicatorSummary {
+  id?: string;
+  title: string;
+  severity: InsightSeverity;
+  evidence?: string;
+}
+
+export interface NotificationMetadata {
+  walletAddress?: string;
+  blockchain?: BlockchainNetworkId;
+  riskScore?: number;
+  riskCategory?: RiskCategory;
+  riskLevel?: string;
+  totalTransactions?: number;
+  indicators?: NotificationIndicatorSummary[];
+  indicatorTitles?: string[];
+  reportType?: string;
+  reportName?: string;
+  generatedAt?: string;
+  analysisId?: string;
+  reportId?: string;
+  link?: string;
+  downloadUrl?: string;
+  [key: string]: unknown;
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  walletAddress?: string;
+  blockchain?: BlockchainNetworkId;
+  analysisId?: string;
+  reportId?: string;
+  metadata: NotificationMetadata;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationListResponse {
+  success: boolean;
+  total: number;
+  unreadCount: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
+  notifications: AppNotification[];
+}
+
 export interface UserProfile {
   id: string;
   fullName: string;
   email: string;
   role: string;
   organization?: string;
+  notificationPreferences?: NotificationPreferences;
 }
 
 export interface UserSettings {

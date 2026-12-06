@@ -12,6 +12,7 @@ import { SettingsPage } from '@/pages/Settings/SettingsPage';
 import { TransactionExplorerPage } from '@/pages/Explorer/TransactionExplorerPage';
 import { WatchlistPage } from '@/pages/Watchlist/WatchlistPage';
 import { WatchlistDetailPage } from '@/pages/Watchlist/WatchlistDetailPage';
+import { NotificationsPage } from '@/pages/Notifications/NotificationsPage';
 import { ModelEvaluationPage } from '@/pages/ModelEvaluation/ModelEvaluationPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
@@ -92,6 +93,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <ReportsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute>
+            <NotificationsPage />
           </ProtectedRoute>
         }
       />

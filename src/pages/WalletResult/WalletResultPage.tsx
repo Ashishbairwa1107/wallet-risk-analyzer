@@ -27,11 +27,13 @@ import { WalletNetworkGraph } from '@/components/wallet/WalletNetworkGraph';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
+import { useNotifications } from '@/context/NotificationContext';
 import {
   downloadWalletReportPdf,
   getWalletAnalysisById,
   saveAnalysisLocally,
 } from '@/services/walletService';
+import { recordDemoReportNotification } from '@/services/notificationService';
 import { WalletAnalysisResult } from '@/types/wallet';
 import {
   classifyRiskScore,
@@ -61,6 +63,7 @@ export function WalletResultPage() {
   const navigate = useNavigate();
   const { settings, useDemoMode, setUseDemoMode } = useSettings();
   const { findWatchedEntry } = useWatchlist();
+  const { refreshNotifications } = useNotifications();
 
   const stateResult = (location.state as { result?: WalletAnalysisResult } | null)?.result;
 
@@ -113,10 +116,15 @@ export function WalletResultPage() {
   const handleDownloadPdf = async () => {
     if (!result) return;
     try {
+      const demoRun = result.dataSource === 'demo' || useDemoMode;
       await downloadWalletReportPdf(result.analysisId, {
-        useDemoMode: result.dataSource === 'demo' || useDemoMode,
+        useDemoMode: demoRun,
         thresholds: settings.riskThresholds,
       });
+      if (demoRun) {
+        recordDemoReportNotification(result);
+      }
+      await refreshNotifications();
       toast.success('PDF report generated and downloaded');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to generate PDF report');

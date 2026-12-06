@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
+  Bell,
   Bookmark,
   Cpu,
   FileText,
@@ -16,6 +17,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { toast } from 'sonner';
 
 interface SidebarProps {
@@ -37,6 +39,7 @@ const NAV_GROUPS = [
     heading: 'Monitoring & Records',
     items: [
       { to: '/watchlist', label: 'Wallet Watchlist', icon: Bookmark, showWatchCount: true },
+      { to: '/notifications', label: 'Notifications', icon: Bell, showUnreadCount: true },
       { to: '/history', label: 'Analysis History', icon: History },
       { to: '/reports', label: 'PDF Reports', icon: FileText },
     ],
@@ -54,6 +57,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   const { logout } = useAuth();
   const { useDemoMode } = useSettings();
   const { items: watchlistItems } = useWatchlist();
+  const { unreadCount } = useNotifications();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -121,6 +125,11 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                       {'showWatchCount' in item && item.showWatchCount && watchlistItems.length > 0 && (
                         <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-[#0B1120] dark:text-[#94A3B8]">
                           {watchlistItems.length}
+                        </span>
+                      )}
+                      {'showUnreadCount' in item && item.showUnreadCount && unreadCount > 0 && (
+                        <span className="rounded-full bg-[#38BDF8]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                          {unreadCount > 99 ? '99+' : unreadCount}
                         </span>
                       )}
                     </NavLink>

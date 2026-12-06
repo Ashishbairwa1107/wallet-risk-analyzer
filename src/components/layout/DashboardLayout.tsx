@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Menu, Search, User } from 'lucide-react';
+import { Menu, Search, User } from 'lucide-react';
 import { Sidebar } from './Sidebar';
+import { NotificationDropdown } from '@/components/notifications/NotificationDropdown';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
@@ -17,7 +18,6 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ title, subtitle, children }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
-  const [notifOpen, setNotifOpen] = useState(false);
   const { user, isDemoSession } = useAuth();
   const { settings } = useSettings();
   const navigate = useNavigate();
@@ -79,53 +79,7 @@ export function DashboardLayout({ title, subtitle, children }: DashboardLayoutPr
             </form>
 
             {/* Notifications */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setNotifOpen((v) => !v)}
-                aria-label="System notices"
-                aria-expanded={notifOpen}
-                className="relative rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-100 dark:border-[#263449] dark:bg-[#172033] dark:text-[#94A3B8] dark:hover:bg-[#1e293b]"
-              >
-                <Bell className="h-4 w-4" />
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#38BDF8]" />
-              </button>
-
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-lg dark:border-[#263449] dark:bg-[#172033]">
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-2 dark:border-[#263449]">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-[#F8FAFC]">
-                      System Notices
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setNotifOpen(false)}
-                      className="text-[11px] text-[#38BDF8] hover:underline"
-                    >
-                      Close
-                    </button>
-                  </div>
-                  <div className="mt-3 space-y-2.5 text-xs text-slate-600 dark:text-[#94A3B8]">
-                    <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#111827]">
-                      <p className="font-medium text-slate-900 dark:text-[#F8FAFC]">
-                        Data Source Isolation
-                      </p>
-                      <p className="mt-0.5">
-                        Demo records are strictly separated from live backend API responses.
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#111827]">
-                      <p className="font-medium text-slate-900 dark:text-[#F8FAFC]">
-                        Configurable Risk Thresholds
-                      </p>
-                      <p className="mt-0.5">
-                        Adjust Low/Medium/High boundaries anytime in Settings.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            <NotificationDropdown />
 
             <ThemeToggle />
 

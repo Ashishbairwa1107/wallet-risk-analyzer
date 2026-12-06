@@ -10,9 +10,11 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { BlockchainNetworkId } from '@/types/wallet';
 import { validateWalletAddress } from '@/utils/validators';
 import { analyzeWallet, saveAnalysisLocally } from '@/services/walletService';
+import { recordDemoAnalysisNotifications } from '@/services/notificationService';
 import { isApiConfigured } from '@/services/api';
 import {
   LOW_RISK_DEMO_WALLET,
@@ -43,6 +45,7 @@ export function AnalyzeWalletPage() {
   const [searchParams] = useSearchParams();
   const { settings, useDemoMode, setUseDemoMode } = useSettings();
   const { refreshWatchlist } = useWatchlist();
+  const { refreshNotifications } = useNotifications();
 
   const [address, setAddress] = useState(searchParams.get('address') ?? '');
   const [chain, setChain] = useState<BlockchainNetworkId>(
@@ -83,7 +86,10 @@ export function AnalyzeWalletPage() {
       );
 
       await saveAnalysisLocally(result);
-      await refreshWatchlist();
+      if (result.dataSource === 'demo') {
+        recordDemoAnalysisNotifications(result);
+      }
+      await Promise.all([refreshWatchlist(), refreshNotifications()]);
       await new Promise((r) => setTimeout(r, 220));
 
       toast.success(

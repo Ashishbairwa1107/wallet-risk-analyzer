@@ -79,11 +79,12 @@ VITE_API_BASE_URL=http://localhost:5000
 
 ## 2. Database Collections (MongoDB / Mongoose)
 
-- **`users`**: `fullName`, `email` (unique), `password` (bcrypt hashed), `role`, `organization`, `createdAt`, `updatedAt`.
+- **`users`**: `fullName`, `email` (unique), `password` (bcrypt hashed), `role`, `organization`, `notificationPreferences` (`analysisCompleted`, `highRisk`, `reportGenerated`), `createdAt`, `updatedAt`.
 - **`walletanalyses`**: `userId`, `walletAddress`, `blockchain`, `riskScore`, `riskLevel`, `riskCategory`, `confidence`, `analysisSource`, `totalTransactions`, `incomingTransactions`, `outgoingTransactions`, `incomingValue`, `outgoingValue`, `averageTransactionValue`, `uniqueCounterparties`, `suspiciousIndicators`, `featureSummary`, `analysisPeriod`, `timeline`, `networkGraph`, `riskBreakdown`, `modelVersion`, `mlStatus`, `disclaimer`, `createdAt`. Indexed on `userId`, `walletAddress`, `blockchain`, `createdAt`.
 - **`transactions`**: `analysisId`, `transactionHash`, `fromAddress`, `toAddress`, `value`, `timestamp`, `blockNumber`, `direction`, `status`, `createdAt`. Indexed on `analysisId` and `transactionHash`; capped at 200 recent transactions per analysis.
 - **`reports`**: `userId`, `analysisId`, `reportName`, `reportType`, `filePath`, `createdAt`. PDF binaries are written to `backend/reports/` on disk rather than stored inside MongoDB documents.
 - **`watchlists`**: `userId`, `walletAddress` (normalized lowercase), `blockchain`, `label`, `notes`, `monitoringStatus`, `createdAt`, `updatedAt`. Compound unique index on `{ userId, walletAddress, blockchain }` prevents duplicate entries per user and network.
+- **`notifications`**: `userId`, `type` (`analysis_completed` | `high_risk` | `report_generated`), `title`, `message`, `walletAddress`, `blockchain`, `analysisId`, `reportId`, `metadata`, `isRead`, `createdAt`. Indexed on `userId`, `isRead`, `createdAt`, `{ userId, createdAt }`, `{ userId, isRead, createdAt }`, `{ userId, type, createdAt }`, and sparse unique `dedupKey`.
 
 ---
 
@@ -119,6 +120,16 @@ Interactive Swagger/OpenAPI documentation is available at `http://localhost:5000
 - `GET /api/watchlist/:id` — Returns one saved watchlist entry and its recent `WalletAnalysis` history (`403` if not owner).
 - `PUT /api/watchlist/:id` — Updates custom `label` and `notes` for an owned watchlist entry.
 - `DELETE /api/watchlist/:id` — Removes a wallet from the watchlist without deleting historical `WalletAnalysis` records.
+
+### Notification Center (Auth Required + Owner-Scoped)
+- `GET /api/notifications` — Lists authenticated user notifications in reverse chronological order. Supports `?page=&limit=&status=all|unread|read&isRead=true|false&type=all|analysis_completed|high_risk|report_generated`.
+- `GET /api/notifications/unread-count` — Returns `{ success, unreadCount }` for the authenticated user.
+- `PATCH /api/notifications/:id/read` — Marks an individual owned notification as read (`403` if not owner).
+- `PATCH /api/notifications/mark-all-read` — Marks all notifications belonging to the authenticated user as read.
+- `DELETE /api/notifications/:id` — Deletes an individual owned notification (`403` if not owner).
+- `DELETE /api/notifications` — Clears all notifications belonging to the authenticated user.
+- `GET /api/notifications/preferences` — Retrieves persisted notification category toggles (`analysisCompleted`, `highRisk`, `reportGenerated`).
+- `PUT /api/notifications/preferences` (and `PATCH`) — Updates persisted notification category toggles without deleting existing notifications.
 
 ---
 

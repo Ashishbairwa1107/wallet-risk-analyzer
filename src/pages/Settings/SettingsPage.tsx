@@ -5,6 +5,8 @@ import { BlockchainSelector } from '@/components/wallet/BlockchainSelector';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
+import { useNotifications } from '@/context/NotificationContext';
+import { NotificationPreferences } from '@/types/wallet';
 import { changePassword } from '@/services/authService';
 import { isApiConfigured } from '@/services/api';
 import { validatePassword } from '@/utils/validators';
@@ -21,6 +23,8 @@ export function SettingsPage() {
     updateThresholds,
     resetThresholds,
   } = useSettings();
+  const { preferences, preferencesLoading, savePreferences } = useNotifications();
+  const [savingPrefKey, setSavingPrefKey] = useState<keyof NotificationPreferences | null>(null);
 
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [organization, setOrganization] = useState(user?.organization ?? '');
@@ -328,34 +332,41 @@ export function SettingsPage() {
 
         {/* Notifications */}
         <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-3 dark:border-[#263449]">
-            <Bell className="h-4 w-4 text-[#38BDF8]" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
-              Notification Preferences
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-[#263449]">
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-[#38BDF8]" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                Notification Preferences
+              </h2>
+            </div>
+            <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+              Disabling a category prevents future notifications without deleting existing ones
+            </span>
           </div>
 
           <div className="mt-4 space-y-3 text-xs">
-            {[
-              {
-                key: 'highRiskAlerts' as const,
-                title: 'High-Risk Indicator Notices',
-                desc: 'Highlight analyses exceeding the configured High Risk threshold.',
-              },
-              {
-                key: 'emailNotifications' as const,
-                title: 'Completed Report Notifications',
-                desc: 'Notify when queued batch or single-wallet analyses finish.',
-              },
-              {
-                key: 'weeklyDigest' as const,
-                title: 'Research Summary Digest',
-                desc: 'Prepare periodic summaries when backend mail service is enabled.',
-              },
-            ].map((item) => (
+            {(
+              [
+                {
+                  key: 'analysisCompleted' as const,
+                  title: 'Analysis Completed Notifications',
+                  desc: 'Create a notification whenever a wallet risk analysis completes and is saved.',
+                },
+                {
+                  key: 'highRisk' as const,
+                  title: 'High-Risk Indicator Notifications',
+                  desc: 'Alert when an analysis detects High or Critical risk or suspicious behavioral indicators.',
+                },
+                {
+                  key: 'reportGenerated' as const,
+                  title: 'Report Generated Notifications',
+                  desc: 'Notify after a downloadable PDF wallet risk assessment report is generated.',
+                },
+              ] as const
+            ).map((item) => (
               <label
                 key={item.key}
-                className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-slate-200 p-3 dark:border-[#263449]"
+                className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-slate-200 p-3 transition hover:border-slate-300 dark:border-[#263449] dark:hover:border-slate-600"
               >
                 <div>
                   <p className="font-semibold text-slate-900 dark:text-[#F8FAFC]">{item.title}</p>
@@ -363,12 +374,24 @@ export function SettingsPage() {
                 </div>
                 <input
                   type="checkbox"
-                  checked={settings[item.key]}
-                  onChange={(e) => {
-                    updateSettings({ [item.key]: e.target.checked });
-                    toast.success('Notification preference saved');
+                  disabled={preferencesLoading || savingPrefKey === item.key}
+                  checked={preferences[item.key]}
+                  onChange={async (e) => {
+                    const nextVal = e.target.checked;
+                    setSavingPrefKey(item.key);
+                    try {
+                      await savePreferences({ [item.key]: nextVal });
+                      toast.success('Notification preference saved');
+                    } catch (err) {
+                      toast.error(
+                        err instanceof Error ? err.message : 'Failed to update preference'
+                      );
+                    } finally {
+                      setSavingPrefKey(null);
+                    }
                   }}
-                  className="h-4 w-4 rounded border-slate-300 text-[#38BDF8] focus:ring-[#38BDF8]"
+                  aria-label={item.title}
+                  className="h-4 w-4 rounded border-slate-300 text-[#38BDF8] focus:ring-[#38BDF8] disabled:opacity-50"
                 />
               </label>
             ))}

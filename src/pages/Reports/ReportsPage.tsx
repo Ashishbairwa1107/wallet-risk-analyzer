@@ -16,7 +16,13 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { CopyButton } from '@/components/common/CopyButton';
 import { TableSkeleton } from '@/components/common/Skeleton';
 import { useSettings } from '@/context/SettingsContext';
-import { downloadWalletReportPdf, getReportsList } from '@/services/walletService';
+import { useNotifications } from '@/context/NotificationContext';
+import {
+  downloadWalletReportPdf,
+  getReportsList,
+  getWalletAnalysisById,
+} from '@/services/walletService';
+import { recordDemoReportNotification } from '@/services/notificationService';
 import { ReportRecord, RiskCategory } from '@/types/wallet';
 import { formatDateTime, shortenAddress } from '@/utils/formatters';
 import { toast } from 'sonner';
@@ -32,6 +38,7 @@ const REPORT_SECTIONS = [
 
 export function ReportsPage() {
   const { useDemoMode, setUseDemoMode, settings } = useSettings();
+  const { refreshNotifications } = useNotifications();
   const [reports, setReports] = useState<ReportRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,10 +83,19 @@ export function ReportsPage() {
   const handleDownload = async (report: ReportRecord) => {
     setDownloadingId(report.reportId);
     try {
+      const demoRun = report.dataSource === 'demo' || useDemoMode;
       await downloadWalletReportPdf(report.analysisId, {
-        useDemoMode: report.dataSource === 'demo' || useDemoMode,
+        useDemoMode: demoRun,
         thresholds: settings.riskThresholds,
       });
+      if (demoRun) {
+        const analysis = await getWalletAnalysisById(report.analysisId, {
+          useDemoMode: true,
+          thresholds: settings.riskThresholds,
+        });
+        recordDemoReportNotification(analysis);
+      }
+      await refreshNotifications();
       toast.success(`Downloaded PDF for ${shortenAddress(report.walletAddress)}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'PDF export failed');

@@ -11,6 +11,7 @@ const {
 } = require('../utils/riskCalculator');
 const { fetchWalletTransactions } = require('./blockchainService');
 const { predictWalletRisk } = require('./mlService');
+const { handleAnalysisNotifications } = require('./notificationService');
 
 const MAX_STORED_TRANSACTIONS = 200;
 const MAX_GRAPH_NODES = 40;
@@ -305,6 +306,17 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
       await Transaction.insertMany(txDocs, { ordered: false }).catch(() => {
         // Ignore duplicate hash edge cases within same batch
       });
+    }
+
+    try {
+      await handleAnalysisNotifications({
+        userId,
+        analysis: savedAnalysis,
+      });
+    } catch (notifErr) {
+      if (env.NODE_ENV !== 'test') {
+        console.error('[Notification Error] Analysis notification failed:', notifErr.message);
+      }
     }
 
     return formatAnalysisResponse(savedAnalysis, cappedTxs.map((tx) => ({

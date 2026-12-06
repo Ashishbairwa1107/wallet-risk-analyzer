@@ -28,6 +28,7 @@ import { DashboardSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { getAnalysisHistory, getDashboardMetrics } from '@/services/walletService';
 import {
   AnalysisHistoryItem,
@@ -43,6 +44,7 @@ import { toast } from 'sonner';
 export function DashboardPage() {
   const { useDemoMode, setUseDemoMode, settings } = useSettings();
   const { isWatched, findWatchedEntry, removeWallet } = useWatchlist();
+  const { refreshUnreadCount } = useNotifications();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [recentAnalyses, setRecentAnalyses] = useState<AnalysisHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,6 +80,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     loadData();
+    refreshUnreadCount();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useDemoMode, settings.riskThresholds]);
 

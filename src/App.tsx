@@ -4,6 +4,7 @@ import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { SettingsProvider } from '@/context/SettingsContext';
 import { WatchlistProvider } from '@/context/WatchlistContext';
+import { NotificationProvider } from '@/context/NotificationContext';
 import { AppRoutes } from '@/routes/AppRoutes';
 
 function ThemedToaster() {
@@ -17,10 +18,12 @@ export function App() {
       <ThemeProvider>
         <AuthProvider>
           <SettingsProvider>
-            <WatchlistProvider>
-              <AppRoutes />
-              <ThemedToaster />
-            </WatchlistProvider>
+            <NotificationProvider>
+              <WatchlistProvider>
+                <AppRoutes />
+                <ThemedToaster />
+              </WatchlistProvider>
+            </NotificationProvider>
           </SettingsProvider>
         </AuthProvider>
       </ThemeProvider>

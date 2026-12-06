@@ -1,8 +1,10 @@
+const fs = require('fs');
 const WalletAnalysis = require('../models/WalletAnalysis');
 const Transaction = require('../models/Transaction');
 const { AppError } = require('../middleware/errorMiddleware');
 const { isValidObjectId } = require('../utils/validators');
 const { generateWalletPdfReport } = require('../services/reportService');
+const { notifyReportGenerated } = require('../services/notificationService');
 
 /**
  * GET /api/wallet/reports
@@ -58,11 +60,25 @@ async function downloadReport(req, res, next) {
       .limit(50)
       .lean();
 
-    const { filePath, fileName } = await generateWalletPdfReport({
+    const { report, filePath, fileName } = await generateWalletPdfReport({
       analysis,
       transactions,
       userId: req.user._id,
     });
+
+    if (report && filePath && fs.existsSync(filePath)) {
+      try {
+        await notifyReportGenerated({
+          userId: req.user._id,
+          analysis,
+          report,
+        });
+      } catch (notifErr) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error('[Notification Error] Report notification failed:', notifErr.message);
+        }
+      }
+    }
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);

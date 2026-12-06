@@ -35,6 +35,20 @@ const userSchema = new mongoose.Schema(
       maxlength: 120,
       default: '',
     },
+    notificationPreferences: {
+      analysisCompleted: {
+        type: Boolean,
+        default: true,
+      },
+      highRisk: {
+        type: Boolean,
+        default: true,
+      },
+      reportGenerated: {
+        type: Boolean,
+        default: true,
+      },
+    },
   },
   {
     timestamps: true,
@@ -59,6 +73,11 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     email: this.email,
     role: this.role,
     organization: this.organization || undefined,
+    notificationPreferences: {
+      analysisCompleted: this.notificationPreferences?.analysisCompleted !== false,
+      highRisk: this.notificationPreferences?.highRisk !== false,
+      reportGenerated: this.notificationPreferences?.reportGenerated !== false,
+    },
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };

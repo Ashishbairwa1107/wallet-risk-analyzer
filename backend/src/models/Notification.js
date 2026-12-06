@@ -1,0 +1,100 @@
+const mongoose = require('mongoose');
+const { SUPPORTED_CHAINS } = require('../utils/validators');
+
+const NOTIFICATION_TYPES = ['analysis_completed', 'high_risk', 'report_generated'];
+
+const notificationSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'User reference is required.'],
+      index: true,
+    },
+    type: {
+      type: String,
+      required: [true, 'Notification type is required.'],
+      enum: {
+        values: NOTIFICATION_TYPES,
+        message: `Notification type must be one of: ${NOTIFICATION_TYPES.join(', ')}`,
+      },
+      index: true,
+    },
+    title: {
+      type: String,
+      required: [true, 'Notification title is required.'],
+      trim: true,
+      maxlength: [160, 'Notification title cannot exceed 160 characters.'],
+    },
+    message: {
+      type: String,
+      required: [true, 'Notification message is required.'],
+      trim: true,
+      maxlength: [1000, 'Notification message cannot exceed 1000 characters.'],
+    },
+    walletAddress: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: undefined,
+    },
+    blockchain: {
+      type: String,
+      enum: SUPPORTED_CHAINS,
+      default: undefined,
+    },
+    analysisId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'WalletAnalysis',
+      default: undefined,
+    },
+    reportId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Report',
+      default: undefined,
+    },
+    metadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    isRead: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    dedupKey: {
+      type: String,
+      default: undefined,
+    },
+  },
+  {
+    timestamps: { createdAt: true, updatedAt: true },
+  }
+);
+
+// Single-field and compound indexes for efficient user-specific notification queries
+notificationSchema.index({ createdAt: -1 });
+notificationSchema.index({ userId: 1, createdAt: -1 });
+notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
+notificationSchema.index({ userId: 1, type: 1, createdAt: -1 });
+notificationSchema.index({ dedupKey: 1 }, { unique: true, sparse: true });
+
+notificationSchema.methods.toClientJSON = function toClientJSON() {
+  return {
+    id: this._id.toString(),
+    userId: this.userId.toString(),
+    type: this.type,
+    title: this.title,
+    message: this.message,
+    walletAddress: this.walletAddress || undefined,
+    blockchain: this.blockchain || undefined,
+    analysisId: this.analysisId ? this.analysisId.toString() : undefined,
+    reportId: this.reportId ? this.reportId.toString() : undefined,
+    metadata: this.metadata || {},
+    isRead: Boolean(this.isRead),
+    createdAt: this.createdAt instanceof Date ? this.createdAt.toISOString() : this.createdAt,
+  };
+};
+
+module.exports = mongoose.model('Notification', notificationSchema);
+module.exports.NOTIFICATION_TYPES = NOTIFICATION_TYPES;

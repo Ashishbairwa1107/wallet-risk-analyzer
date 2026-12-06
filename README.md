@@ -41,7 +41,8 @@ Wallet Risk Analyzer is an academic machine learning blockchain analytics fronte
 7. **Compare Wallets (`/compare`)**: Side-by-side Wallet A vs Wallet B risk comparison, grouped metric bar chart, and behavioral summary.
 8. **Reports (`/reports`)**: Report catalog and real PDF export with academic limitations disclaimer.
 9. **Wallet Watchlist (`/watchlist`, `/watchlist/:id`)**: MongoDB-backed personal watchlist to save, search, filter, sort, label, annotate, inspect, and manually re-analyze blockchain wallet addresses, with summary cards and latest `WalletAnalysis` integration.
-10. **Settings (`/settings`)**: Profile settings, theme preference, default network, explicit Demo Mode toggle, configurable risk score thresholds, notifications, and change password UI.
+10. **Notification Center (`/notifications` & Navbar Bell Dropdown)**: MongoDB-backed notifications for completed wallet analyses (`analysis_completed`), High/Critical risk indicator alerts (`high_risk`), and generated PDF reports (`report_generated`), with unread count badge, status/category filters, mark-as-read, delete, clear-all confirmation, and pagination.
+11. **Settings (`/settings`)**: Profile settings, theme preference, default network, explicit Demo Mode toggle, configurable risk score thresholds, persisted notification category preferences, and change password UI.
 
 ---
 
@@ -79,3 +80,11 @@ Set `VITE_API_BASE_URL` in `.env` to connect your backend ML service. Expected e
 - `GET /api/watchlist/:id`
 - `PUT /api/watchlist/:id` — `{ "label"?: "...", "notes"?: "..." }`
 - `DELETE /api/watchlist/:id`
+- `GET /api/notifications` — Supports `?page=&limit=&status=all|unread|read&type=all|analysis_completed|high_risk|report_generated`
+- `GET /api/notifications/unread-count`
+- `PATCH /api/notifications/:id/read`
+- `PATCH /api/notifications/mark-all-read`
+- `DELETE /api/notifications/:id`
+- `DELETE /api/notifications`
+- `GET /api/notifications/preferences`
+- `PUT /api/notifications/preferences` — `{ "analysisCompleted"?: boolean, "highRisk"?: boolean, "reportGenerated"?: boolean }`

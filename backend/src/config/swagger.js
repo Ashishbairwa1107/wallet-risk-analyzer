@@ -375,6 +375,98 @@ const options = {
           },
         },
       },
+      '/api/notifications': {
+        get: {
+          tags: ['Notifications'],
+          summary: 'List authenticated user notifications with pagination and filtering',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
+            { name: 'status', in: 'query', schema: { type: 'string', enum: ['all', 'unread', 'read'] } },
+            { name: 'type', in: 'query', schema: { type: 'string', enum: ['all', 'analysis_completed', 'high_risk', 'report_generated'] } },
+          ],
+          responses: {
+            200: { description: 'Paginated notifications list and unreadCount' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+        delete: {
+          tags: ['Notifications'],
+          summary: 'Clear all notifications for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'All notifications cleared' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/notifications/unread-count': {
+        get: {
+          tags: ['Notifications'],
+          summary: 'Get unread notification count for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Unread count' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/notifications/mark-all-read': {
+        patch: {
+          tags: ['Notifications'],
+          summary: 'Mark all user notifications as read',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'All notifications marked read' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/notifications/{id}/read': {
+        patch: {
+          tags: ['Notifications'],
+          summary: 'Mark a single notification as read (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Notification marked as read' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+      },
+      '/api/notifications/{id}': {
+        delete: {
+          tags: ['Notifications'],
+          summary: 'Delete an individual notification (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Notification deleted' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+      },
+      '/api/notifications/preferences': {
+        get: {
+          tags: ['Notifications'],
+          summary: 'Get notification preferences for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Notification preferences' },
+          },
+        },
+        put: {
+          tags: ['Notifications'],
+          summary: 'Update notification preferences for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Notification preferences updated' },
+          },
+        },
+      },
     },
   },
   apis: [],
