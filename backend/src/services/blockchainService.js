@@ -17,19 +17,29 @@ function normalizeEtherscanTx(tx, walletLower) {
   const to = (tx.to || tx.contractAddress || '').toLowerCase();
   const direction = to === walletLower && from !== walletLower ? 'incoming' : 'outgoing';
   const tsSeconds = Number.parseInt(tx.timeStamp, 10);
-  const timestamp = Number.isNaN(tsSeconds)
-    ? new Date().toISOString()
-    : new Date(tsSeconds * 1000).toISOString();
+  const timestampMissing = Number.isNaN(tsSeconds) || tsSeconds <= 0;
+  const parsedIso = timestampMissing ? null : new Date(tsSeconds * 1000).toISOString();
+  const timestamp = parsedIso || new Date().toISOString();
+  const input = typeof tx.input === 'string' ? tx.input.trim() : '';
+  const hasCalldata = Boolean(input && input !== '0x' && input.length > 2);
+  const isContractDeployment = Boolean((!tx.to || tx.to === '') && tx.contractAddress);
+  const hasMethod = Boolean((tx.methodId && tx.methodId !== '0x') || (tx.functionName && tx.functionName.trim()));
 
   return {
     hash: tx.hash,
     timestamp,
+    rawTimestamp: parsedIso,
+    timestampMissing,
     from,
     to,
     valueEth: parseWeiToEth(tx.value),
     direction,
     blockNumber: Number.parseInt(tx.blockNumber, 10) || 0,
     status: tx.isError === '1' || tx.txreceipt_status === '0' ? 'failed' : 'confirmed',
+    assetType: 'native',
+    tokenSymbol: 'ETH',
+    isContractInteraction: hasCalldata || isContractDeployment || hasMethod,
+    isContractDeployment,
   };
 }
 
@@ -37,18 +47,28 @@ function normalizeAlchemyTransfer(transfer, direction) {
   const blockNum = transfer.blockNum
     ? Number.parseInt(transfer.blockNum, 16) || 0
     : 0;
-  const timestamp =
-    transfer.metadata?.blockTimestamp || new Date().toISOString();
+  const rawTimestamp = transfer.metadata?.blockTimestamp || null;
+  const timestampMissing = !rawTimestamp || Number.isNaN(new Date(rawTimestamp).getTime());
+  const timestamp = timestampMissing ? new Date().toISOString() : rawTimestamp;
+  const isErc20 = transfer.category === 'erc20';
 
   return {
     hash: transfer.hash,
     timestamp,
+    rawTimestamp: timestampMissing ? null : rawTimestamp,
+    timestampMissing,
     from: (transfer.from || '').toLowerCase(),
     to: (transfer.to || '').toLowerCase(),
-    valueEth: Number(Number(transfer.value || 0).toFixed(8)),
+    valueEth: isErc20 ? 0 : Number(Number(transfer.value || 0).toFixed(8)),
+    tokenValue: isErc20 ? Number(Number(transfer.value || 0).toFixed(8)) : undefined,
+    tokenSymbol: transfer.asset || (isErc20 ? 'ERC20' : 'ETH'),
+    tokenAddress: transfer.rawContract?.address ? transfer.rawContract.address.toLowerCase() : undefined,
     direction,
     blockNumber: blockNum,
     status: 'confirmed',
+    assetType: isErc20 ? 'erc20' : 'native',
+    isContractInteraction: Boolean(isErc20 || transfer.category === 'internal' || transfer.rawContract?.address),
+    isContractDeployment: false,
   };
 }
 
@@ -248,9 +268,183 @@ async function fetchWalletTransactions(walletAddress, chain = 'ethereum') {
   );
 }
 
+function normalizeEtherscanTokenTx(tx, walletLower) {
+  const from = (tx.from || '').toLowerCase();
+  const to = (tx.to || '').toLowerCase();
+  const direction = to === walletLower && from !== walletLower ? 'incoming' : 'outgoing';
+  const tsSeconds = Number.parseInt(tx.timeStamp, 10);
+  const timestampMissing = Number.isNaN(tsSeconds) || tsSeconds <= 0;
+  const parsedIso = timestampMissing ? null : new Date(tsSeconds * 1000).toISOString();
+  const decimals = Math.min(Math.max(Number.parseInt(tx.tokenDecimal, 10) || 18, 0), 36);
+  const rawVal = Number(tx.value || 0);
+  const tokenValue = Number.isNaN(rawVal) ? 0 : Number((rawVal / 10 ** decimals).toFixed(8));
+
+  return {
+    hash: tx.hash,
+    timestamp: parsedIso || new Date().toISOString(),
+    rawTimestamp: parsedIso,
+    timestampMissing,
+    from,
+    to,
+    valueEth: 0, // Never mix ERC-20 quantities with ETH
+    tokenValue,
+    tokenSymbol: (tx.tokenSymbol || 'ERC20').trim(),
+    tokenName: (tx.tokenName || '').trim(),
+    tokenAddress: (tx.contractAddress || '').toLowerCase(),
+    direction,
+    blockNumber: Number.parseInt(tx.blockNumber, 10) || 0,
+    status: 'confirmed',
+    assetType: 'erc20',
+    isContractInteraction: true,
+    isContractDeployment: false,
+  };
+}
+
+async function fetchOptionalTokenTransfers(walletAddress, provider, maxLimit) {
+  const walletLower = walletAddress.toLowerCase();
+  try {
+    if (provider === 'etherscan' && env.ETHERSCAN_API_KEY) {
+      const response = await axios.get('https://api.etherscan.io/v2/api', {
+        params: {
+          chainid: 1,
+          module: 'account',
+          action: 'tokentx',
+          address: walletAddress,
+          startblock: 0,
+          endblock: 99999999,
+          page: 1,
+          offset: Math.min(100, maxLimit),
+          sort: 'desc',
+          apikey: env.ETHERSCAN_API_KEY,
+        },
+        timeout: 12000,
+      });
+
+      const data = response?.data;
+      if (!data || typeof data !== 'object') {
+        return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
+      }
+      if (data.status === '0') {
+        const msg = String(data.message || '').toLowerCase();
+        const resStr = String(data.result || '').toLowerCase();
+        if (msg.includes('no transactions found') || resStr.includes('no transactions found')) {
+          return { tokenTransfers: [], tokenStatus: 'ok', tokenTruncated: false };
+        }
+        if (msg.includes('rate limit') || resStr.includes('rate limit')) {
+          return { tokenTransfers: [], tokenStatus: 'rate_limited', tokenTruncated: false };
+        }
+        return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
+      }
+
+      const rows = Array.isArray(data.result) ? data.result : [];
+      return {
+        tokenTransfers: rows.map((tx) => normalizeEtherscanTokenTx(tx, walletLower)),
+        tokenStatus: 'ok',
+        tokenTruncated: rows.length >= Math.min(100, maxLimit),
+      };
+    }
+
+    if (provider === 'alchemy' && env.ALCHEMY_API_KEY) {
+      const url = `https://eth-mainnet.g.alchemy.com/v2/${env.ALCHEMY_API_KEY}`;
+      const half = Math.min(50, Math.ceil(maxLimit / 2));
+      const [inRes, outRes] = await Promise.all([
+        axios.post(
+          url,
+          {
+            id: 1,
+            jsonrpc: '2.0',
+            method: 'alchemy_getAssetTransfers',
+            params: [
+              {
+                toAddress: walletAddress,
+                category: ['erc20'],
+                withMetadata: true,
+                excludeZeroValue: false,
+                maxCount: `0x${half.toString(16)}`,
+                order: 'desc',
+              },
+            ],
+          },
+          { timeout: 12000 }
+        ),
+        axios.post(
+          url,
+          {
+            id: 2,
+            jsonrpc: '2.0',
+            method: 'alchemy_getAssetTransfers',
+            params: [
+              {
+                fromAddress: walletAddress,
+                category: ['erc20'],
+                withMetadata: true,
+                excludeZeroValue: false,
+                maxCount: `0x${half.toString(16)}`,
+                order: 'desc',
+              },
+            ],
+          },
+          { timeout: 12000 }
+        ),
+      ]);
+
+      const inTransfers = Array.isArray(inRes?.data?.result?.transfers)
+        ? inRes.data.result.transfers.map((t) => normalizeAlchemyTransfer(t, 'incoming'))
+        : [];
+      const outTransfers = Array.isArray(outRes?.data?.result?.transfers)
+        ? outRes.data.result.transfers.map((t) => normalizeAlchemyTransfer(t, 'outgoing'))
+        : [];
+
+      return {
+        tokenTransfers: [...inTransfers, ...outTransfers],
+        tokenStatus: 'ok',
+        tokenTruncated: inTransfers.length >= half || outTransfers.length >= half,
+      };
+    }
+  } catch (err) {
+    if (err.response?.status === 429) {
+      return { tokenTransfers: [], tokenStatus: 'rate_limited', tokenTruncated: false };
+    }
+    return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
+  }
+
+  return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
+}
+
+/**
+ * Reuse existing transaction retrieval while optionally augmenting with ERC-20 transfers
+ * kept strictly separated from native ETH transfers.
+ */
+async function fetchWalletTransactionsDetailed(walletAddress, chain = 'ethereum', options = {}) {
+  const base = await fetchWalletTransactions(walletAddress, chain);
+  const includeTokenTransfers = options.includeTokenTransfers !== false;
+
+  if (!includeTokenTransfers) {
+    return {
+      ...base,
+      tokenTransfers: [],
+      tokenStatus: 'skipped',
+      tokenTruncated: false,
+    };
+  }
+
+  const tokenResult = await fetchOptionalTokenTransfers(
+    walletAddress,
+    base.provider,
+    env.BLOCKCHAIN_MAX_TX_LIMIT
+  );
+
+  return {
+    ...base,
+    ...tokenResult,
+  };
+}
+
 module.exports = {
   fetchWalletTransactions,
+  fetchWalletTransactionsDetailed,
   normalizeEtherscanTx,
+  normalizeEtherscanTokenTx,
   normalizeAlchemyTransfer,
   parseWeiToEth,
 };

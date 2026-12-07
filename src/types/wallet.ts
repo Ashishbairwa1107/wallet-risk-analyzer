@@ -452,3 +452,255 @@ export interface BehavioralTimelineResult {
   suspiciousTxHashes: string[];
   dataSource: 'backend' | 'demo';
 }
+
+export type ProfileDateRangePreset = 'all' | '7d' | '30d' | '90d' | '1y' | 'custom';
+
+export interface ProfileDateRangeFilter {
+  preset: ProfileDateRangePreset;
+  startDate?: string | null;
+  endDate?: string | null;
+}
+
+export interface WalletIntelligenceProfileRequest {
+  walletAddress: string;
+  blockchain: BlockchainNetworkId;
+  dateRange?: ProfileDateRangeFilter;
+  analysisId?: string;
+  dormancyDays?: number;
+}
+
+export interface ProfileActivityDuration {
+  days: number | null;
+  hours: number | null;
+  observedWindowDays: number | null;
+  label: string;
+}
+
+export interface ProfileActivityFrequency {
+  avgTransactionsPerDay: number | null;
+  avgTransactionsPerWeek: number | null;
+  activeDaysCount: number;
+  inactiveDaysCount: number;
+  longestGapDays: number;
+  longestGapStart?: string | null;
+  longestGapEnd?: string | null;
+  inactiveGapsCount: number;
+  daysSinceLastTransaction: number | null;
+  activePeriods: { date: string; txCount: number; volumeEth: number }[];
+  inactivePeriods: { start: string; end: string; gapDays: number }[];
+  recentWindowComparison: {
+    available: boolean;
+    currentPeriodCount: number;
+    previousPeriodCount: number | null;
+    changePct: number | null;
+    basis: string;
+  };
+}
+
+export interface ProfileLargeTransactionItem {
+  hash: string;
+  timestamp: string | null;
+  direction: 'incoming' | 'outgoing';
+  valueEth: number;
+  counterparty: string;
+  ratioToAverage: number;
+  ratioToMedian: number | null;
+}
+
+export interface ProfileValueStatistics {
+  unit: string;
+  averageIncomingValue: number | null;
+  averageOutgoingValue: number | null;
+  overallAverageValue: number | null;
+  medianTransactionValue: number | null;
+  maxTransactionValue: number | null;
+  minTransactionValue: number | null;
+  largeTransactions: ProfileLargeTransactionItem[];
+}
+
+export interface ProfileFlowAnalysis {
+  unit: string;
+  incomingTransactions: number;
+  outgoingTransactions: number;
+  incomingVolume: number;
+  outgoingVolume: number;
+  totalTransactionVolume: number;
+  netFlow: number;
+  txRatio: number | null;
+  txRatioLabel: string;
+  volumeRatio: number | null;
+  volumeRatioLabel: string;
+  incomingTxSharePct: number | null;
+  outgoingTxSharePct: number | null;
+  incomingVolumeSharePct: number | null;
+  outgoingVolumeSharePct: number | null;
+}
+
+export interface ProfileCounterpartyRecord {
+  walletAddress: string;
+  shortAddress: string;
+  transactionCount: number;
+  incomingCount: number;
+  outgoingCount: number;
+  totalInteractionVolume: number;
+  incomingVolume: number;
+  outgoingVolume: number;
+  firstInteractionDate: string | null;
+  lastInteractionDate: string | null;
+  isContractInteraction?: boolean;
+  erc20InteractionCount?: number;
+}
+
+export interface ProfileCounterpartySummary {
+  totalUniqueCounterparties: number;
+  incomingCounterpartiesCount: number;
+  outgoingCounterpartiesCount: number;
+  mostFrequentCounterparty: ProfileCounterpartyRecord | null;
+}
+
+export interface ProfileClassificationRule {
+  id: string;
+  label: string;
+  category: string;
+  reason: string;
+}
+
+export interface ProfileActivityClassification {
+  status: 'classified' | 'insufficient_data';
+  primaryLabel: string;
+  dormancyThresholdDays: number;
+  highVolumeThresholdEth: number;
+  classifications: ProfileClassificationRule[];
+  reason: string;
+}
+
+export interface ProfileBehavioralInsight {
+  id: string;
+  title: string;
+  category: string;
+  statement: string;
+  explanation: string;
+  metricValue?: string;
+}
+
+export interface ProfileChartData {
+  activityOverTime: {
+    date: string;
+    txCount: number;
+    incomingCount: number;
+    outgoingCount: number;
+  }[];
+  incomingVsOutgoing: {
+    counts: { name: string; value: number; color: string }[];
+    volume: { name: string; value: number; color: string }[];
+  };
+  volumeOverTime: {
+    date: string;
+    totalVolumeEth: number;
+    incomingEth: number;
+    outgoingEth: number;
+  }[];
+  topCounterparties: {
+    walletAddress: string;
+    shortAddress: string;
+    transactionCount: number;
+    incomingCount: number;
+    outgoingCount: number;
+    totalInteractionVolume: number;
+  }[];
+  valueDistribution: {
+    range: string;
+    count: number;
+    volumeEth: number;
+  }[];
+  activityFrequency: {
+    period: string;
+    label: string;
+    txCount: number;
+    avgBaseline: number;
+  }[];
+}
+
+export interface ProfileTokenSummary {
+  tokenSymbol: string;
+  tokenAddress: string | null;
+  transferCount: number;
+  incomingCount: number;
+  outgoingCount: number;
+  incomingAmount: number;
+  outgoingAmount: number;
+}
+
+export interface ProfileTokenActivity {
+  totalTransfers: number;
+  uniqueTokens: number;
+  tokens: ProfileTokenSummary[];
+  note: string;
+}
+
+export interface ProfileDataCoverage {
+  provider: string;
+  partialHistory: boolean;
+  truncated: boolean;
+  tokenTruncated: boolean;
+  tokenStatus: string;
+  reasons: string[];
+  totalRetrievedNative: number;
+  inRangeNativeCount: number;
+  confirmedNativeCount: number;
+  failedTransactionsCount: number;
+  missingTimestampCount: number;
+  erc20TransferCount: number;
+  contractInteractionCount: number;
+  dateRangeApplied: ProfileDateRangeFilter;
+}
+
+export interface WalletIntelligenceProfileResult {
+  profileId: string;
+  walletAddress: string;
+  shortAddress: string;
+  blockchain: BlockchainNetworkId;
+  unit: string;
+  dataSource: 'backend' | 'demo';
+  totalTransactions: number;
+  failedTransactions: number;
+  totalCounterparties: number;
+  incomingTransactions: number;
+  outgoingTransactions: number;
+  incomingVolume: number;
+  outgoingVolume: number;
+  totalTransactionVolume: number;
+  netFlow: number;
+  averageTransactionValue: number | null;
+  medianTransactionValue: number | null;
+  firstTransactionDate: string | null;
+  lastTransactionDate: string | null;
+  activityDuration: ProfileActivityDuration;
+  activityFrequency: ProfileActivityFrequency;
+  valueStatistics: ProfileValueStatistics;
+  flowAnalysis: ProfileFlowAnalysis;
+  counterpartySummary: ProfileCounterpartySummary;
+  topCounterparties: ProfileCounterpartyRecord[];
+  activityClassification: ProfileActivityClassification;
+  behavioralInsights: ProfileBehavioralInsight[];
+  chartData: ProfileChartData;
+  tokenActivity: ProfileTokenActivity;
+  dataCoverage: ProfileDataCoverage;
+  dateRange: ProfileDateRangeFilter;
+  generatedAt: string;
+}
+
+export interface WalletIntelligenceProfileHistoryItem {
+  profileId: string;
+  walletAddress: string;
+  blockchain: BlockchainNetworkId;
+  unit: string;
+  totalTransactions: number;
+  totalCounterparties: number;
+  totalTransactionVolume: number;
+  primaryClassification: string;
+  partialHistory: boolean;
+  dateRange: ProfileDateRangeFilter;
+  generatedAt: string;
+  dataSource?: 'backend' | 'demo';
+}

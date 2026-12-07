@@ -12,6 +12,9 @@ import {
   TransactionRecord,
   WalletAnalysisResult,
   WalletComparisonResult,
+  WalletIntelligenceProfileHistoryItem,
+  WalletIntelligenceProfileRequest,
+  WalletIntelligenceProfileResult,
 } from '@/types/wallet';
 import {
   createDemoResultForAddress,
@@ -24,6 +27,7 @@ import {
 } from '@/data/demoData';
 import { classifyRiskScore, DEFAULT_RISK_THRESHOLDS } from '@/utils/formatters';
 import { buildBehavioralTimeline } from '@/utils/behavioralTimeline';
+import { buildDemoIntelligenceProfile } from '@/utils/intelligenceProfile';
 import { generateWalletAnalysisPdf } from '@/utils/pdfReport';
 
 const SAVED_HISTORY_KEY = 'wra_saved_demo_history';
@@ -437,6 +441,136 @@ export async function getBehavioralTimeline(
     symbol,
     dataSource,
   });
+}
+
+const SAVED_PROFILES_KEY = 'wra_saved_demo_profiles';
+
+function loadLocalSavedProfiles(): Record<string, WalletIntelligenceProfileResult> {
+  try {
+    const raw = localStorage.getItem(SAVED_PROFILES_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, WalletIntelligenceProfileResult>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalProfile(profile: WalletIntelligenceProfileResult): void {
+  try {
+    const map = loadLocalSavedProfiles();
+    map[profile.profileId] = profile;
+    localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function generateWalletIntelligenceProfile(
+  payload: WalletIntelligenceProfileRequest,
+  options: ServiceOptions = {}
+): Promise<WalletIntelligenceProfileResult> {
+  if (!options.useDemoMode && isApiConfigured()) {
+    const { data } = await apiClient.post<WalletIntelligenceProfileResult>(
+      '/api/wallet/intelligence-profile',
+      payload
+    );
+    return { ...data, dataSource: 'backend' };
+  }
+
+  if (!options.useDemoMode && !isApiConfigured()) {
+    throw new ApiError(
+      'Backend API URL (VITE_API_BASE_URL) is not configured. Enable Demo Mode to preview intelligence profiles.',
+      { isNotConfigured: true }
+    );
+  }
+
+  const demoAnalysis = createDemoResultForAddress(payload.walletAddress, payload.blockchain);
+  const demoProfile = buildDemoIntelligenceProfile(
+    payload.walletAddress,
+    payload.blockchain,
+    demoAnalysis.transactions,
+    payload.dateRange,
+    payload.dormancyDays
+  );
+  saveLocalProfile(demoProfile);
+  return demoProfile;
+}
+
+export async function getIntelligenceProfileHistory(
+  params?: { walletAddress?: string; blockchain?: BlockchainNetworkId; limit?: number },
+  options: ServiceOptions = {}
+): Promise<WalletIntelligenceProfileHistoryItem[]> {
+  if (!options.useDemoMode && isApiConfigured()) {
+    const hasAuthToken =
+      typeof window !== 'undefined' && Boolean(localStorage.getItem('wra_auth_token'));
+    if (!hasAuthToken) return [];
+    const { data } = await apiClient.get<{ items: WalletIntelligenceProfileHistoryItem[] }>(
+      '/api/wallet/intelligence-profile/history',
+      { params }
+    );
+    return (data.items || []).map((item) => ({ ...item, dataSource: 'backend' }));
+  }
+
+  const saved = Object.values(loadLocalSavedProfiles());
+  return saved
+    .filter((p) => {
+      if (params?.walletAddress && p.walletAddress !== params.walletAddress.toLowerCase()) {
+        return false;
+      }
+      if (params?.blockchain && p.blockchain !== params.blockchain) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => Date.parse(b.generatedAt) - Date.parse(a.generatedAt))
+    .map((p) => ({
+      profileId: p.profileId,
+      walletAddress: p.walletAddress,
+      blockchain: p.blockchain,
+      unit: p.unit,
+      totalTransactions: p.totalTransactions,
+      totalCounterparties: p.totalCounterparties,
+      totalTransactionVolume: p.totalTransactionVolume,
+      primaryClassification: p.activityClassification.primaryLabel,
+      partialHistory: p.dataCoverage.partialHistory,
+      dateRange: p.dateRange,
+      generatedAt: p.generatedAt,
+      dataSource: 'demo',
+    }));
+}
+
+export async function getIntelligenceProfileById(
+  profileId: string,
+  options: ServiceOptions = {}
+): Promise<WalletIntelligenceProfileResult> {
+  if (!options.useDemoMode && isApiConfigured()) {
+    const { data } = await apiClient.get<WalletIntelligenceProfileResult>(
+      `/api/wallet/intelligence-profile/${profileId}`
+    );
+    return { ...data, dataSource: 'backend' };
+  }
+
+  const saved = loadLocalSavedProfiles();
+  if (saved[profileId]) {
+    return saved[profileId];
+  }
+  throw new ApiError(`Intelligence profile "${profileId}" was not found.`, { status: 404 });
+}
+
+export async function deleteIntelligenceProfile(
+  profileId: string,
+  options: ServiceOptions = {}
+): Promise<void> {
+  if (!options.useDemoMode && isApiConfigured()) {
+    await apiClient.delete(`/api/wallet/intelligence-profile/${profileId}`);
+    return;
+  }
+  const saved = loadLocalSavedProfiles();
+  delete saved[profileId];
+  try {
+    localStorage.setItem(SAVED_PROFILES_KEY, JSON.stringify(saved));
+  } catch {
+    // ignore
+  }
 }
 
 export { PRIMARY_DEMO_WALLET, LOW_RISK_DEMO_WALLET };

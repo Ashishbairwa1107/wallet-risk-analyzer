@@ -169,6 +169,88 @@ const options = {
           },
         },
       },
+      '/api/wallet/intelligence-profile': {
+        post: {
+          tags: ['Wallet Intelligence Profile'],
+          summary: 'Generate a behavioral Wallet Intelligence Profile from historical transaction data',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['walletAddress'],
+                  properties: {
+                    walletAddress: {
+                      type: 'string',
+                      example: '0x7a3d91b4c2e8f0519a6d33b8472e1c4095f1e28a',
+                    },
+                    blockchain: {
+                      type: 'string',
+                      enum: ['ethereum', 'polygon', 'arbitrum', 'bsc'],
+                      default: 'ethereum',
+                    },
+                    dateRange: {
+                      type: 'object',
+                      properties: {
+                        preset: { type: 'string', enum: ['all', '7d', '30d', '90d', '1y', 'custom'] },
+                        startDate: { type: 'string', format: 'date-time' },
+                        endDate: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                    dormancyDays: { type: 'integer', default: 90, minimum: 7, maximum: 3650 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Generated wallet intelligence profile' },
+            400: { description: 'Invalid wallet address, chain, or date range' },
+            503: { description: 'Blockchain provider unavailable or unconfigured' },
+          },
+        },
+      },
+      '/api/wallet/intelligence-profile/history': {
+        get: {
+          tags: ['Wallet Intelligence Profile'],
+          summary: 'List previously generated intelligence profiles for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { name: 'walletAddress', in: 'query', schema: { type: 'string' } },
+            { name: 'blockchain', in: 'query', schema: { type: 'string' } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', default: 25 } },
+          ],
+          responses: {
+            200: { description: 'List of saved intelligence profile summaries' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/wallet/intelligence-profile/{profileId}': {
+        get: {
+          tags: ['Wallet Intelligence Profile'],
+          summary: 'Retrieve a saved wallet intelligence profile by ID (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'profileId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Full saved wallet intelligence profile' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Profile not found' },
+          },
+        },
+        delete: {
+          tags: ['Wallet Intelligence Profile'],
+          summary: 'Delete a saved wallet intelligence profile (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'profileId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Profile deleted' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Profile not found' },
+          },
+        },
+      },
       '/api/wallet/history': {
         get: {
           tags: ['History'],

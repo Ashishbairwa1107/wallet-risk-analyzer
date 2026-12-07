@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Calendar, Eye, Plus, Search, Trash2 } from 'lucide-react';
+import { Calendar, Eye, Plus, Search, Trash2, UserCheck } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { Pagination } from '@/components/common/Pagination';
@@ -255,6 +255,14 @@ export function HistoryPage() {
                               <Eye className="h-3.5 w-3.5" />
                               View Report
                             </button>
+                            <Link
+                              to={`/intelligence-profile?address=${encodeURIComponent(row.walletAddress)}&chain=${row.chain}&autorun=1`}
+                              title="Open Wallet Intelligence Profile"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-[#14B8A6] hover:text-[#14B8A6] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
+                            >
+                              <UserCheck className="h-3.5 w-3.5" />
+                              Profile
+                            </Link>
                             <button
                               type="button"
                               onClick={() => setDeleteTarget(row)}

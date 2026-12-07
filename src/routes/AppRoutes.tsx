@@ -5,6 +5,7 @@ import { RegisterPage } from '@/pages/Register/RegisterPage';
 import { DashboardPage } from '@/pages/Dashboard/DashboardPage';
 import { AnalyzeWalletPage } from '@/pages/AnalyzeWallet/AnalyzeWalletPage';
 import { WalletResultPage } from '@/pages/WalletResult/WalletResultPage';
+import { WalletIntelligenceProfilePage } from '@/pages/WalletIntelligenceProfile/WalletIntelligenceProfilePage';
 import { HistoryPage } from '@/pages/History/HistoryPage';
 import { ComparePage } from '@/pages/Compare/ComparePage';
 import { ReportsPage } from '@/pages/Reports/ReportsPage';
@@ -45,6 +46,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <WalletResultPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/intelligence-profile"
+        element={
+          <ProtectedRoute>
+            <WalletIntelligenceProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/intelligence-profile/:profileId"
+        element={
+          <ProtectedRoute>
+            <WalletIntelligenceProfilePage />
           </ProtectedRoute>
         }
       />

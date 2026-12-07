@@ -11,6 +11,7 @@ import {
   SearchCheck,
   ShieldAlert,
   Trash2,
+  UserCheck,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { RiskBadge } from '@/components/common/RiskBadge';
@@ -143,6 +144,14 @@ export function WatchlistDetailPage() {
                 Open Latest Analysis
               </button>
             )}
+
+            <Link
+              to={`/intelligence-profile?address=${encodeURIComponent(item.walletAddress)}&chain=${item.blockchain}&autorun=1`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#14B8A6]/40 bg-[#14B8A6]/10 px-3 py-2 text-xs font-semibold text-[#0F766E] transition hover:bg-[#14B8A6]/20 dark:text-[#14B8A6]"
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              Intelligence Profile
+            </Link>
 
             <Link
               to={`/analyze?address=${encodeURIComponent(item.walletAddress)}&chain=${item.blockchain}&autorun=1`}

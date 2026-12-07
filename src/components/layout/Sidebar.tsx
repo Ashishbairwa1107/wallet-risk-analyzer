@@ -12,6 +12,7 @@ import {
   SearchCheck,
   Settings,
   ShieldCheck,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -31,6 +32,7 @@ const NAV_GROUPS = [
     items: [
       { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
       { to: '/analyze', label: 'Analyze Wallet', icon: SearchCheck },
+      { to: '/intelligence-profile', label: 'Intelligence Profile', icon: UserCheck },
       { to: '/transactions', label: 'Tx Explorer', icon: ArrowLeftRight },
       { to: '/compare', label: 'Compare Wallets', icon: GitCompare },
     ],
