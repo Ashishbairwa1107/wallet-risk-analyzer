@@ -549,6 +549,73 @@ const options = {
           },
         },
       },
+      '/api/fund-flow/trace': {
+        post: {
+          tags: ['Fund Flow Tracing'],
+          summary: 'Trace multi-hop fund movements from a source wallet (with optional destination wallet and filters)',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['sourceWallet'],
+                  properties: {
+                    sourceWallet: { type: 'string' },
+                    destinationWallet: { type: 'string', nullable: true },
+                    blockchain: { type: 'string', enum: ['ethereum', 'polygon', 'arbitrum', 'bsc'], default: 'ethereum' },
+                    maxHops: { type: 'integer', minimum: 1, maximum: 5, default: 3 },
+                    startDate: { type: 'string', nullable: true },
+                    endDate: { type: 'string', nullable: true },
+                    minimumValue: { type: 'number', minimum: 0, nullable: true },
+                    traceDirection: { type: 'string', enum: ['both', 'outgoing', 'incoming'], default: 'both' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Fund flow graph, multi-hop paths, summaries, timeline, and unusual movement findings' },
+            400: { description: 'Validation error' },
+            503: { description: 'Blockchain provider unavailable or unconfigured' },
+          },
+        },
+      },
+      '/api/fund-flow/history': {
+        get: {
+          tags: ['Fund Flow Tracing'],
+          summary: 'List saved fund flow trace investigations for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'List of saved fund flow traces' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/fund-flow/{id}': {
+        get: {
+          tags: ['Fund Flow Tracing'],
+          summary: 'Retrieve a saved fund flow trace by ID (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Full saved fund flow trace' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+        delete: {
+          tags: ['Fund Flow Tracing'],
+          summary: 'Delete a saved fund flow trace by ID (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'Deleted successfully' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+      },
     },
   },
   apis: [],

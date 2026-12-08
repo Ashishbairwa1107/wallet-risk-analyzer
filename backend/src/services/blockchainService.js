@@ -67,6 +67,7 @@ function normalizeAlchemyTransfer(transfer, direction) {
     blockNumber: blockNum,
     status: 'confirmed',
     assetType: isErc20 ? 'erc20' : 'native',
+    uniqueId: transfer.uniqueId || undefined,
     isContractInteraction: Boolean(isErc20 || transfer.category === 'internal' || transfer.rawContract?.address),
     isContractDeployment: false,
   };
@@ -295,6 +296,7 @@ function normalizeEtherscanTokenTx(tx, walletLower) {
     blockNumber: Number.parseInt(tx.blockNumber, 10) || 0,
     status: 'confirmed',
     assetType: 'erc20',
+    logIndex: tx.logIndex !== undefined && tx.logIndex !== null ? String(tx.logIndex) : undefined,
     isContractInteraction: true,
     isContractDeployment: false,
   };
