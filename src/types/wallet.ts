@@ -704,3 +704,253 @@ export interface WalletIntelligenceProfileHistoryItem {
   generatedAt: string;
   dataSource?: 'backend' | 'demo';
 }
+
+export type FundFlowTraceDirection = 'both' | 'outgoing' | 'incoming';
+
+export interface FundFlowAssetVolume {
+  symbol: string;
+  assetType: 'native' | 'erc20';
+  tokenAddress: string | null;
+  totalVolume?: number;
+  amount?: number;
+  txCount: number;
+}
+
+export interface FundFlowNodeRiskAssessment {
+  analysisId: string;
+  riskScore: number;
+  riskCategory: RiskCategory;
+  riskLevel: string;
+  analyzedAt: string | null;
+}
+
+export interface FundFlowNode {
+  id: string;
+  address: string;
+  shortAddress: string;
+  role: 'source' | 'destination' | 'intermediate' | 'counterparty';
+  hopDistance: number | null;
+  incomingCount: number;
+  outgoingCount: number;
+  incomingVolumeByAsset: FundFlowAssetVolume[];
+  outgoingVolumeByAsset: FundFlowAssetVolume[];
+  nativeIncomingVolume: number;
+  nativeOutgoingVolume: number;
+  firstObservedAt: string | null;
+  lastObservedAt: string | null;
+  connectedWallets: {
+    address: string;
+    shortAddress: string;
+    txCount: number;
+    direction: 'incoming' | 'outgoing' | 'both';
+  }[];
+  relatedPathIds: string[];
+  riskAssessment: FundFlowNodeRiskAssessment | null;
+}
+
+export interface FundFlowEdge {
+  id: string;
+  source: string;
+  target: string;
+  txHash: string;
+  amount: number;
+  assetSymbol: string;
+  assetType: 'native' | 'erc20';
+  tokenAddress: string | null;
+  timestamp: string | null;
+  blockNumber: number;
+  status: 'confirmed' | 'failed';
+  hopNumber: number;
+  direction: 'incoming' | 'outgoing' | 'intermediate';
+  isOnPath: boolean;
+}
+
+export interface FundFlowPathHop {
+  hopNumber: number;
+  from: string;
+  to: string;
+  amount: number;
+  assetSymbol: string;
+  assetType: 'native' | 'erc20';
+  tokenAddress: string | null;
+  txHash: string;
+  timestamp: string | null;
+  blockNumber: number;
+}
+
+export interface FundFlowPathValueSummary {
+  assetSymbol: string;
+  assetType: 'native' | 'erc20';
+  tokenAddress: string | null;
+  hopCount: number;
+  initialHopAmount: number;
+  terminalHopAmount: number;
+  boundedObservedValue: number;
+  note: string;
+}
+
+export interface FundFlowPath {
+  pathId: string;
+  directionMode: 'outgoing' | 'incoming';
+  wallets: string[];
+  hops: FundFlowPathHop[];
+  totalHops: number;
+  totalTransactions: number;
+  firstTransactionTimestamp: string | null;
+  lastTransactionTimestamp: string | null;
+  observedValueSummary: FundFlowPathValueSummary[];
+  disclaimer: string;
+}
+
+export interface FundFlowAssetComparison {
+  symbol: string;
+  assetType: 'native' | 'erc20';
+  tokenAddress: string | null;
+  incomingVolume: number;
+  outgoingVolume: number;
+  incomingCount: number;
+  outgoingCount: number;
+  netFlow: number;
+}
+
+export interface FundFlowFlowTransaction {
+  txHash: string;
+  from: string;
+  to: string;
+  amount: number;
+  assetSymbol: string;
+  assetType: 'native' | 'erc20';
+  tokenAddress: string | null;
+  timestamp: string | null;
+  blockNumber: number;
+  status: 'confirmed' | 'failed';
+}
+
+export interface FundFlowFlowSummary {
+  totalTransactions: number;
+  uniqueCounterparties: number;
+  volumeByAsset: FundFlowAssetVolume[];
+  largestTransactionsByAsset: {
+    symbol: string;
+    assetType: 'native' | 'erc20';
+    tokenAddress: string | null;
+    amount: number;
+    txHash: string;
+    from: string;
+    to: string;
+    timestamp: string | null;
+  }[];
+  recentTransactions: FundFlowFlowTransaction[];
+  assetComparison: FundFlowAssetComparison[];
+}
+
+export interface FundFlowTimelineItem {
+  id: string;
+  edgeId: string | null;
+  timestamp: string | null;
+  from: string;
+  to: string;
+  amount: number;
+  assetSymbol: string;
+  assetType: 'native' | 'erc20';
+  tokenAddress: string | null;
+  hopNumber: number | null;
+  status: 'confirmed' | 'failed';
+  txHash: string;
+  blockNumber: number;
+  direction: 'incoming' | 'outgoing' | 'intermediate';
+}
+
+export interface FundFlowUnusualFinding {
+  id: string;
+  patternType: string;
+  patternName: string;
+  severity: 'Low' | 'Medium' | 'High';
+  relevantWallets: string[];
+  relatedTxHashes: string[];
+  timestamp: string | null;
+  explanation: string;
+  disclaimer: string;
+}
+
+export interface FundFlowUnusualMovements {
+  findings: FundFlowUnusualFinding[];
+  insufficientDataNotices: string[];
+  disclaimer: string;
+}
+
+export interface FundFlowDataCoverage {
+  provider: string;
+  partialHistory: boolean;
+  reasons: string[];
+  walletsQueriedCount: number;
+  queriedWallets: string[];
+  failedWalletFetches: { address: string; reason: string }[];
+  frontierWalletsSkipped: number;
+  totalRetrievedUniqueTransactions: number;
+  duplicatesSkipped: number;
+  filteredTransactionsCount: number;
+  confirmedTransactionsCount: number;
+  failedTransactionsCount: number;
+  missingTimestampCount: number;
+  excludedByDateCount: number;
+  excludedByMinValueCount: number;
+  excludedMissingTimestampOnDateFilter: number;
+  tokenStatus: string;
+}
+
+export interface FundFlowTraceRequest {
+  sourceWallet: string;
+  destinationWallet?: string | null;
+  blockchain: BlockchainNetworkId;
+  maxHops: number;
+  startDate?: string | null;
+  endDate?: string | null;
+  minimumValue?: number | null;
+  traceDirection?: FundFlowTraceDirection;
+}
+
+export interface FundFlowTraceResult {
+  success?: boolean;
+  traceId: string;
+  sourceWallet: string;
+  destinationWallet: string | null;
+  blockchain: BlockchainNetworkId;
+  nativeSymbol: string;
+  filters: {
+    maxHops: number;
+    startDate: string | null;
+    endDate: string | null;
+    minimumValue: number;
+    traceDirection: FundFlowTraceDirection;
+  };
+  nodes: FundFlowNode[];
+  edges: FundFlowEdge[];
+  paths: FundFlowPath[];
+  incomingSummary: FundFlowFlowSummary;
+  outgoingSummary: FundFlowFlowSummary;
+  timeline: FundFlowTimelineItem[];
+  unusualMovements: FundFlowUnusualMovements;
+  dataCoverage: FundFlowDataCoverage;
+  generatedAt: string;
+}
+
+export interface FundFlowHistoryItem {
+  traceId: string;
+  sourceWallet: string;
+  destinationWallet: string | null;
+  blockchain: BlockchainNetworkId;
+  filters: {
+    maxHops: number;
+    startDate: string | null;
+    endDate: string | null;
+    minimumValue: number;
+    traceDirection: FundFlowTraceDirection;
+  };
+  nodeCount: number;
+  edgeCount: number;
+  pathCount: number;
+  unusualCount: number;
+  partialHistory: boolean;
+  generatedAt: string;
+}

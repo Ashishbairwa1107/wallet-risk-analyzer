@@ -1,6 +1,10 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { WalletAnalysisResult, WalletIntelligenceProfileResult } from '@/types/wallet';
+import {
+  FundFlowTraceResult,
+  WalletAnalysisResult,
+  WalletIntelligenceProfileResult,
+} from '@/types/wallet';
 import { formatDateTime, formatEth, shortenAddress } from './formatters';
 import { getNetworkMeta } from './validators';
 
@@ -456,4 +460,267 @@ export function generateWalletIntelligenceProfilePdf(
   );
 
   doc.save(`wallet-intelligence-profile-${shortenAddress(profile.walletAddress, 6, 4)}.pdf`);
+}
+
+/**
+ * Generates a formatted PDF Investigation Report for a FundFlowTraceResult.
+ */
+export function generateFundFlowPdfReport(trace: FundFlowTraceResult): void {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const network = getNetworkMeta(trace.blockchain);
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const reportGeneratedIso = new Date().toISOString();
+  let y = 16;
+
+  // Header Banner
+  doc.setFillColor(11, 17, 32);
+  doc.rect(0, 0, pageWidth, 34, 'F');
+
+  doc.setTextColor(56, 189, 248);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text('FUND FLOW INVESTIGATION REPORT', 14, 14);
+
+  doc.setTextColor(248, 250, 252);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text('Wallet Risk Analyzer — Multi-Hop On-Chain Fund Flow Trace', 14, 21);
+
+  doc.setTextColor(148, 163, 184);
+  doc.setFontSize(8.5);
+  doc.text(
+    `Trace ID: ${trace.traceId}  |  Trace Run: ${formatDateTime(trace.generatedAt)}  |  PDF Exported: ${formatDateTime(reportGeneratedIso)}`,
+    14,
+    28
+  );
+
+  y = 42;
+
+  // 1. Investigation Scope & Filters
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('1. Investigation Parameters & Scope', 14, y);
+  y += 4;
+
+  autoTable(doc, {
+    startY: y,
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 2.3, textColor: [30, 41, 59] },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50 } },
+    body: [
+      ['Source Wallet', trace.sourceWallet],
+      ['Destination Wallet', trace.destinationWallet || 'All connected counterparties (not restricted)'],
+      ['Blockchain Network', `${network.name} (${network.symbol})`],
+      ['Max Hop Depth', String(trace.filters.maxHops)],
+      ['Trace Direction', trace.filters.traceDirection.toUpperCase()],
+      [
+        'Date Filter',
+        trace.filters.startDate || trace.filters.endDate
+          ? `${trace.filters.startDate ? formatDateTime(trace.filters.startDate) : 'Earliest'} to ${trace.filters.endDate ? formatDateTime(trace.filters.endDate) : 'Latest'}`
+          : 'All retrieved history',
+      ],
+      ['Minimum Value Filter', trace.filters.minimumValue > 0 ? String(trace.filters.minimumValue) : 'None (0)'],
+      ['Graph Summary', `${trace.nodes.length} wallet node(s), ${trace.edges.length} directed transfer edge(s), ${trace.paths.length} traced path(s)`],
+    ],
+  });
+
+  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
+
+  // 2. Incoming & Outgoing Statistics (Per Asset)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text('2. Incoming vs. Outgoing Flow Summary (Separated by Asset)', 14, y);
+  y += 4;
+
+  const assetRows = (trace.incomingSummary.assetComparison || []).map((row) => [
+    row.symbol,
+    row.assetType.toUpperCase(),
+    String(row.incomingCount),
+    `${formatEth(row.incomingVolume, 4)} ${row.symbol}`,
+    String(row.outgoingCount),
+    `${formatEth(row.outgoingVolume, 4)} ${row.symbol}`,
+    `${row.netFlow >= 0 ? '+' : ''}${formatEth(row.netFlow, 4)} ${row.symbol}`,
+  ]);
+
+  autoTable(doc, {
+    startY: y,
+    theme: 'grid',
+    styles: { fontSize: 8, cellPadding: 2.2 },
+    headStyles: { fillColor: [23, 32, 51], textColor: [248, 250, 252] },
+    head: [['Asset', 'Type', 'In Txs', 'Incoming Volume', 'Out Txs', 'Outgoing Volume', 'Net Flow']],
+    body:
+      assetRows.length > 0
+        ? assetRows
+        : [['—', '—', String(trace.incomingSummary.totalTransactions || 0), '0', String(trace.outgoingSummary.totalTransactions || 0), '0', '0']],
+  });
+
+  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
+
+  // 3. Multi-Hop Connected Paths
+  if (y > 215) {
+    doc.addPage();
+    y = 18;
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text('3. Multi-Hop Connected Transaction Paths', 14, y);
+  y += 4;
+
+  if (trace.paths.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    doc.text('No multi-hop paths matched the selected source, destination, and filter criteria.', 14, y + 4);
+    y += 12;
+  } else {
+    autoTable(doc, {
+      startY: y,
+      theme: 'striped',
+      styles: { fontSize: 7.5, cellPadding: 2 },
+      headStyles: { fillColor: [23, 32, 51], textColor: [248, 250, 252] },
+      head: [['Path', 'Hops', 'Wallets Sequence', 'Bounded Observed Value', 'Window']],
+      body: trace.paths.slice(0, 15).map((p) => [
+        p.pathId,
+        String(p.totalHops),
+        p.wallets.map((w) => shortenAddress(w, 5, 4)).join(' -> '),
+        p.observedValueSummary
+          .map((v) => `${formatEth(v.boundedObservedValue, 4)} ${v.assetSymbol} (init ${formatEth(v.initialHopAmount, 4)})`)
+          .join('; '),
+        `${p.firstTransactionTimestamp ? formatDateTime(p.firstTransactionTimestamp) : 'N/A'} - ${p.lastTransactionTimestamp ? formatDateTime(p.lastTransactionTimestamp) : 'N/A'}`,
+      ]),
+    });
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
+  }
+
+  // 4. Unusual Fund Movement Findings
+  if (y > 215) {
+    doc.addPage();
+    y = 18;
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text('4. Unusual Fund Movement Detection', 14, y);
+  y += 4;
+
+  const findings = trace.unusualMovements?.findings || [];
+  if (findings.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    doc.text('No unusual movement patterns flagged under the active rule set.', 14, y + 4);
+    y += 10;
+  } else {
+    autoTable(doc, {
+      startY: y,
+      theme: 'striped',
+      styles: { fontSize: 7.5, cellPadding: 2.2 },
+      headStyles: { fillColor: [23, 32, 51], textColor: [248, 250, 252] },
+      head: [['Pattern', 'Severity', 'Wallets', 'Explanation']],
+      body: findings.map((f) => [
+        f.patternName,
+        f.severity.toUpperCase(),
+        f.relevantWallets.map((w) => shortenAddress(w, 5, 4)).join(', '),
+        f.explanation,
+      ]),
+    });
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
+  }
+
+  // 5. Transaction Timeline (Sample up to 25)
+  if (y > 210) {
+    doc.addPage();
+    y = 18;
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text('5. Chronological Transaction Timeline', 14, y);
+  y += 4;
+
+  if (trace.timeline.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text('No transactions recorded in the timeline for the active filters.', 14, y + 4);
+    y += 10;
+  } else {
+    autoTable(doc, {
+      startY: y,
+      theme: 'grid',
+      styles: { fontSize: 7, cellPadding: 1.8 },
+      headStyles: { fillColor: [23, 32, 51], textColor: [248, 250, 252] },
+      head: [['Timestamp', 'Hop', 'From', 'To', 'Amount', 'Status', 'Tx Hash']],
+      body: trace.timeline.slice(0, 25).map((item) => [
+        item.timestamp ? formatDateTime(item.timestamp) : 'Missing',
+        item.hopNumber !== null ? `Hop ${item.hopNumber}` : '—',
+        shortenAddress(item.from, 5, 4),
+        shortenAddress(item.to, 5, 4),
+        `${formatEth(item.amount, 4)} ${item.assetSymbol}`,
+        item.status.toUpperCase(),
+        shortenAddress(item.txHash, 7, 5),
+      ]),
+    });
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
+  }
+
+  // 6. Data Coverage, Limitations & Attribution Notice
+  if (y > 225) {
+    doc.addPage();
+    y = 18;
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text('6. Data Coverage & Attribution Limitations', 14, y);
+  y += 4;
+
+  autoTable(doc, {
+    startY: y,
+    theme: 'grid',
+    styles: { fontSize: 8, cellPadding: 2.2 },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50 } },
+    body: [
+      ['Data Provider', trace.dataCoverage.provider],
+      ['Coverage Status', trace.dataCoverage.partialHistory ? 'Partial History / Bounded Expansion' : 'Complete Retrieved Window'],
+      ['Wallets Queried', String(trace.dataCoverage.walletsQueriedCount)],
+      ['Confirmed / Failed Txs', `${trace.dataCoverage.confirmedTransactionsCount} confirmed / ${trace.dataCoverage.failedTransactionsCount} failed`],
+      ['Duplicates Skipped', String(trace.dataCoverage.duplicatesSkipped)],
+      [
+        'Limitations',
+        trace.dataCoverage.reasons.length > 0
+          ? trace.dataCoverage.reasons.join(' ')
+          : 'No truncation or provider errors reported for the retrieved window.',
+      ],
+    ],
+  });
+
+  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
+  if (y > 250) {
+    doc.addPage();
+    y = 18;
+  }
+
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(148, 163, 184);
+  doc.roundedRect(14, y, pageWidth - 28, 26, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Fund Attribution & Analytical Disclaimer', 18, y + 7);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(51, 65, 85);
+  doc.text(
+    doc.splitTextToSize(
+      'Connected multi-hop paths show observed sequential transfers on public ledgers. Without internal transaction-level attribution, incoming and outgoing transfers at an intermediate wallet do not prove the exact same funds were forwarded, nor do unusual movement alerts establish fraud.',
+      pageWidth - 36
+    ),
+    18,
+    y + 13
+  );
+
+  doc.save(`fund-flow-report-${shortenAddress(trace.sourceWallet, 6, 4)}.pdf`);
 }

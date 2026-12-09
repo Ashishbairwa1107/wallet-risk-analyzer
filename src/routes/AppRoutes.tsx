@@ -6,6 +6,7 @@ import { DashboardPage } from '@/pages/Dashboard/DashboardPage';
 import { AnalyzeWalletPage } from '@/pages/AnalyzeWallet/AnalyzeWalletPage';
 import { WalletResultPage } from '@/pages/WalletResult/WalletResultPage';
 import { WalletIntelligenceProfilePage } from '@/pages/WalletIntelligenceProfile/WalletIntelligenceProfilePage';
+import { FundFlowTracingPage } from '@/pages/FundFlow/FundFlowTracingPage';
 import { HistoryPage } from '@/pages/History/HistoryPage';
 import { ComparePage } from '@/pages/Compare/ComparePage';
 import { ReportsPage } from '@/pages/Reports/ReportsPage';
@@ -62,6 +63,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <WalletIntelligenceProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/fund-flow"
+        element={
+          <ProtectedRoute>
+            <FundFlowTracingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/fund-flow/:traceId"
+        element={
+          <ProtectedRoute>
+            <FundFlowTracingPage />
           </ProtectedRoute>
         }
       />
