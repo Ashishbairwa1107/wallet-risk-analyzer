@@ -33,6 +33,8 @@ const RECENTLY_ADDED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 let demoWatchlistStore: Array<{
   id: string;
   walletAddress: string;
+  addressType?: 'wallet' | 'contract';
+  contractName?: string;
   blockchain: BlockchainNetworkId;
   label: string;
   notes: string;
@@ -79,6 +81,8 @@ function enrichDemoEntries(
     return {
       id: doc.id,
       walletAddress: doc.walletAddress,
+      addressType: doc.addressType || 'wallet',
+      contractName: doc.contractName || '',
       blockchain: doc.blockchain,
       chain: doc.blockchain,
       label: doc.label,
@@ -258,6 +262,8 @@ export async function createWatchlistEntry(
   const newDoc = {
     id: `wl-demo-${Date.now()}`,
     walletAddress: normalized,
+    addressType: payload.addressType || 'wallet',
+    contractName: payload.contractName?.trim() ?? '',
     blockchain: payload.blockchain,
     label: payload.label?.trim() ?? '',
     notes: payload.notes?.trim() ?? '',

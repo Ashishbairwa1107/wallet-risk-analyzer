@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -6,6 +7,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  FileCode2,
   Search,
 } from 'lucide-react';
 import { BlockchainNetworkId, TransactionRecord } from '@/types/wallet';
@@ -233,6 +235,15 @@ export function TransactionTable({
                   <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
                     <div className="flex items-center gap-1.5">
                       <span>{shortenAddress(tx.to, 6, 4)}</span>
+                      {tx.to && (
+                        <Link
+                          to={`/contracts?address=${encodeURIComponent(tx.to)}&chain=${chain}`}
+                          title="Inspect recipient address as Smart Contract"
+                          className="rounded p-0.5 text-slate-400 hover:bg-slate-200/60 hover:text-[#38BDF8] dark:hover:bg-[#263449]"
+                        >
+                          <FileCode2 className="h-3 w-3" />
+                        </Link>
+                      )}
                       {tx.flaggedCounterparty && (
                         <span className="rounded bg-red-500/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-red-500">
                           Flagged

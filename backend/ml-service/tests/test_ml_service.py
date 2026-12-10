@@ -41,3 +41,23 @@ def test_predict_elliptic_reports_unavailable_without_trained_artifact():
     body = response.json()
     assert body["ml_status"] == "ML model unavailable"
     assert body["model_available"] is False
+
+
+def test_contract_analyze_reports_unavailable_without_trained_artifact():
+    payload = {
+        "contractAddress": "0x1111111111111111111111111111111111111111",
+        "blockchain": "ethereum",
+        "extractedFeatures": {
+            "bytecode_size_bytes": 4096,
+            "is_verified_source": 1,
+            "is_proxy": 0,
+            "critical_findings": 1,
+        },
+    }
+    response = client.post("/ml/contract/analyze", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["modelStatus"] == "unavailable"
+    assert body["predictions"] is None
+    assert body["featureCoverage"]["providedFeatures"] == 4
+    assert body["featureCoverage"]["expectedFeatures"] == 15

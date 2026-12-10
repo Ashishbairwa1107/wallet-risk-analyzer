@@ -372,9 +372,14 @@ export function WatchlistPage() {
                           <div className="space-y-1">
                             <Link
                               to={`/watchlist/${entry.id}`}
-                              className="block font-semibold text-slate-900 transition hover:text-[#38BDF8] dark:text-[#F8FAFC]"
+                              className="inline-flex items-center gap-1.5 font-semibold text-slate-900 transition hover:text-[#38BDF8] dark:text-[#F8FAFC]"
                             >
-                              {entry.label || 'Unlabeled Wallet'}
+                              <span>{entry.label || (entry.addressType === 'contract' ? 'Unlabeled Contract' : 'Unlabeled Wallet')}</span>
+                              {entry.addressType === 'contract' && (
+                                <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#0F766E] dark:text-[#14B8A6]">
+                                  Contract
+                                </span>
+                              )}
                             </Link>
                             <div className="flex items-center gap-1.5">
                               <span className="font-mono text-[11px] text-[#0284C7] dark:text-[#38BDF8]">
@@ -448,7 +453,13 @@ export function WatchlistPage() {
                             {entry.latestAnalysisId && (
                               <button
                                 type="button"
-                                onClick={() => navigate(`/results/${entry.latestAnalysisId}`)}
+                                onClick={() =>
+                                  navigate(
+                                    entry.addressType === 'contract'
+                                      ? `/contracts/${entry.latestAnalysisId}`
+                                      : `/results/${entry.latestAnalysisId}`
+                                  )
+                                }
                                 title="Open latest analysis"
                                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-[#14B8A6] hover:text-[#14B8A6] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
                               >
@@ -457,8 +468,12 @@ export function WatchlistPage() {
                             )}
 
                             <Link
-                              to={`/analyze?address=${encodeURIComponent(entry.walletAddress)}&chain=${entry.blockchain}&autorun=1`}
-                              title="Analyze wallet"
+                              to={
+                                entry.addressType === 'contract'
+                                  ? `/contracts?address=${encodeURIComponent(entry.walletAddress)}&chain=${entry.blockchain}&autorun=1`
+                                  : `/analyze?address=${encodeURIComponent(entry.walletAddress)}&chain=${entry.blockchain}&autorun=1`
+                              }
+                              title={entry.addressType === 'contract' ? 'Analyze contract' : 'Analyze wallet'}
                               className="inline-flex items-center gap-1 rounded-lg bg-[#38BDF8]/15 px-2.5 py-1 text-xs font-semibold text-[#0284C7] transition hover:bg-[#38BDF8]/25 dark:text-[#38BDF8]"
                             >
                               <SearchCheck className="h-3.5 w-3.5" />

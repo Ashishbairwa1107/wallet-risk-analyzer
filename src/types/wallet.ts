@@ -173,6 +173,8 @@ export interface WatchlistLatestAnalysis {
 export interface WatchlistEntry {
   id: string;
   walletAddress: string;
+  addressType?: 'wallet' | 'contract';
+  contractName?: string;
   blockchain: BlockchainNetworkId;
   chain: BlockchainNetworkId;
   label: string;
@@ -213,6 +215,8 @@ export interface WatchlistDetailResponse {
 export interface CreateWatchlistPayload {
   walletAddress: string;
   blockchain: BlockchainNetworkId;
+  addressType?: 'wallet' | 'contract';
+  contractName?: string;
   label?: string;
   notes?: string;
 }
@@ -280,7 +284,14 @@ export interface NotificationPreferences {
   reportGenerated: boolean;
 }
 
-export type NotificationType = 'analysis_completed' | 'high_risk' | 'report_generated';
+export type NotificationType =
+  | 'analysis_completed'
+  | 'high_risk'
+  | 'report_generated'
+  | 'contract_analysis_completed'
+  | 'contract_high_risk'
+  | 'contract_findings_changed'
+  | 'contract_report_generated';
 
 export interface NotificationIndicatorSummary {
   id?: string;
@@ -302,6 +313,8 @@ export interface NotificationMetadata {
   reportName?: string;
   generatedAt?: string;
   analysisId?: string;
+  contractAddress?: string;
+  contractAnalysisId?: string;
   reportId?: string;
   link?: string;
   downloadUrl?: string;
@@ -317,6 +330,8 @@ export interface AppNotification {
   walletAddress?: string;
   blockchain?: BlockchainNetworkId;
   analysisId?: string;
+  contractAddress?: string;
+  contractAnalysisId?: string;
   reportId?: string;
   metadata: NotificationMetadata;
   isRead: boolean;
@@ -953,4 +968,291 @@ export interface FundFlowHistoryItem {
   unusualCount: number;
   partialHistory: boolean;
   generatedAt: string;
+}
+
+export type ContractAnalysisType =
+  | 'basic'
+  | 'vulnerability'
+  | 'permissions'
+  | 'comprehensive';
+
+export type ContractRiskCategory =
+  | 'Low Risk'
+  | 'Moderate Risk'
+  | 'Medium Risk'
+  | 'High Risk'
+  | 'Critical Risk';
+
+export type ContractVerificationStatus =
+  | 'Verified Source Code'
+  | 'Unverified Source Code'
+  | 'Partially Available Source Code'
+  | 'Source Code Unavailable';
+
+export type ContractFindingSeverity =
+  | 'Critical'
+  | 'High'
+  | 'Medium'
+  | 'Low'
+  | 'Informational';
+
+export interface ContractVulnerabilityFinding {
+  id: string;
+  vulnerabilityName: string;
+  category: string;
+  severity: ContractFindingSeverity;
+  confidence?: string;
+  findingOrigin?: string;
+  affectedFunction: string;
+  sourceLocation?: {
+    file?: string;
+    startLine?: number;
+    endLine?: number;
+  } | null;
+  explanation: string;
+  potentialImpact: string;
+  evidence: string;
+  recommendedMitigation: string;
+}
+
+export interface ContractPermissionEntry {
+  functionName: string;
+  accessModifierOrRole: string;
+  permissionHolder: string;
+  functionDescription: string;
+  potentialRisk: string;
+  severity: ContractFindingSeverity;
+}
+
+export interface ContractOwnershipDetails {
+  ownerAddress: string | null;
+  proxyAdminAddress: string | null;
+  ownershipRenouncedOnChain: boolean;
+  hasOwnershipTransfer: boolean;
+  hasRenounceOwnership: boolean;
+  hasRoleBasedAccess: boolean;
+  isUpgradeable: boolean;
+  isPausable: boolean;
+  hasMinting: boolean;
+  hasBurning: boolean;
+  hasBlacklisting: boolean;
+  hasEmergencyWithdraw: boolean;
+  controlClassifications: string[];
+  primaryControlModel: string;
+  safetyCaveat?: string;
+}
+
+export interface ContractActivityObservation {
+  id: string;
+  activityName: string;
+  findingOrigin?: string;
+  transactionHash: string | null;
+  timestamp: string | null;
+  involvedWalletAddress: string | null;
+  transactionValue: number | null;
+  asset: string;
+  explanation: string;
+  severity: ContractFindingSeverity;
+}
+
+export interface ContractRiskBreakdownItem {
+  category: string;
+  findings: number;
+  riskContribution: number;
+}
+
+export interface ContractRecommendedAction {
+  priority: 'Immediate' | 'Recommended' | 'Advisory';
+  relatedFinding: string;
+  category: string;
+  action: string;
+}
+
+export interface ContractSourceLimitations {
+  sourceAvailable: boolean;
+  canRunSourceChecks: boolean;
+  canRunAbiChecks: boolean;
+  canRunBytecodeChecks: boolean;
+  canRunOnChainChecks: boolean;
+  performedChecks: string[];
+  unavailableChecks: string[];
+  note: string;
+}
+
+export interface ContractMetadataInfo {
+  contractAddress: string;
+  normalizedAddress: string;
+  contractName: string | null;
+  blockchain: BlockchainNetworkId;
+  contractCreator: string | null;
+  deploymentTxHash: string | null;
+  deploymentBlock: number | null;
+  deploymentTimestamp: string | null;
+  contractBalanceEth: number | null;
+  contractBalanceWei: string | null;
+  contractType: string;
+  verificationStatus: ContractVerificationStatus;
+  compilerVersion: string | null;
+  optimizationUsed: boolean | null;
+  runs: number | null;
+  evmVersion: string | null;
+  licenseType: string | null;
+  abiAvailable: boolean;
+  abiFunctionCount: number;
+  bytecodeSizeBytes: number;
+  isProxy: boolean;
+  proxyType: string | null;
+  implementationAddress: string | null;
+  proxyAdminAddress: string | null;
+  isMultiFile: boolean;
+  sourceFileCount: number;
+  sourceFilePaths: string[];
+  sourceBytes: number;
+  sourceTruncated: boolean;
+  sourceLimitations?: ContractSourceLimitations;
+  implementationSummary?: {
+    address: string;
+    contractName: string | null;
+    compilerVersion: string | null;
+    verificationStatus: ContractVerificationStatus;
+    abiAvailable: boolean;
+  } | null;
+}
+
+export interface ContractAnalysisResult {
+  success?: boolean;
+  analysisId: string;
+  contractAddress: string;
+  normalizedAddress: string;
+  blockchain: BlockchainNetworkId;
+  analysisType: ContractAnalysisType;
+  dataSource?: 'backend' | 'demo';
+  contractMetadata: ContractMetadataInfo;
+  verificationStatus: ContractVerificationStatus;
+  compilerVersion: string | null;
+  contractType: string;
+  ownershipDetails: ContractOwnershipDetails;
+  permissionDetails: ContractPermissionEntry[];
+  vulnerabilityFindings: ContractVulnerabilityFinding[];
+  activityFindings: ContractActivityObservation[];
+  activitySummary: {
+    activityAvailable: boolean;
+    provider: string | null;
+    totalObservedTx: number;
+    failedTxCount: number;
+    uniqueInteractors: number;
+    tokenTransferCount: number;
+    timeline: { date: string; txCount: number; failedCount: number; volumeEth: number }[];
+    statusNote: string;
+  };
+  riskScore: number;
+  riskLevel: string;
+  riskCategory: ContractRiskCategory;
+  severityCounts: Record<ContractFindingSeverity, number>;
+  riskBreakdown: ContractRiskBreakdownItem[];
+  majorFactors: string[];
+  recommendedActions: ContractRecommendedAction[];
+  analysisCoverage: {
+    coveragePercentage: number;
+    insufficientData: boolean;
+    verificationStatus: ContractVerificationStatus;
+    sourceAnalyzed: boolean;
+    bytecodeAnalyzed: boolean;
+    onChainBehaviorAnalyzed: boolean;
+    summary: string;
+    opcodeSummary?: {
+      analyzed: boolean;
+      bytesLength: number;
+      opcodeCounts: Record<string, number>;
+    };
+    scoringConfig?: {
+      weights: Record<string, number>;
+      method: string;
+      disclaimer: string;
+    };
+  };
+  analysisEngine: string;
+  analyzerVersion: string;
+  slitherStatus: string;
+  slitherMessage: string;
+  modelVersion: string;
+  mlAnalysis: {
+    modelStatus: string;
+    predictions: Record<string, unknown> | null;
+    modelVersion?: string;
+    featureCoverage?: Record<string, unknown>;
+    explanation?: string;
+  };
+  analysisStatus: 'completed' | 'partial' | 'failed';
+  disclaimer: string;
+  generatedAt: string;
+  updatedAt: string;
+}
+
+export interface ContractHistoryItem {
+  analysisId: string;
+  contractAddress: string;
+  normalizedAddress: string;
+  contractName: string | null;
+  blockchain: BlockchainNetworkId;
+  analysisType: ContractAnalysisType;
+  contractType: string;
+  verificationStatus: ContractVerificationStatus;
+  compilerVersion: string | null;
+  riskScore: number;
+  riskLevel: string;
+  riskCategory: ContractRiskCategory;
+  severityCounts: Record<ContractFindingSeverity, number>;
+  coveragePercentage: number | null;
+  analysisEngine: string;
+  analyzerVersion: string;
+  generatedAt: string;
+  dataSource?: 'backend' | 'demo';
+}
+
+export interface ContractComparisonResult {
+  success?: boolean;
+  directlyComparable: boolean;
+  compatibilityWarnings: string[];
+  contractA: ContractAnalysisResult;
+  contractB: ContractAnalysisResult;
+  scoreComparison: {
+    riskScoreA: number;
+    riskScoreB: number;
+    scoreDifference: number;
+    riskCategoryA: ContractRiskCategory;
+    riskCategoryB: ContractRiskCategory;
+  };
+  vulnerabilityComparison: {
+    countA: number;
+    countB: number;
+    severityA: Record<ContractFindingSeverity, number>;
+    severityB: Record<ContractFindingSeverity, number>;
+    commonFindings: {
+      vulnerabilityName: string;
+      category: string;
+      severityA: ContractFindingSeverity;
+      severityB: ContractFindingSeverity;
+    }[];
+    uniqueToA: ContractVulnerabilityFinding[];
+    uniqueToB: ContractVulnerabilityFinding[];
+  };
+  permissionComparison: {
+    controlA: string[];
+    controlB: string[];
+    ownerA: string | null;
+    ownerB: string | null;
+    upgradeableA: boolean;
+    upgradeableB: boolean;
+    pausableA: boolean;
+    pausableB: boolean;
+    onlyInA: string[];
+    onlyInB: string[];
+  };
+  verificationComparison: {
+    statusA: ContractVerificationStatus;
+    statusB: ContractVerificationStatus;
+    coverageA: number | null;
+    coverageB: number | null;
+  };
 }

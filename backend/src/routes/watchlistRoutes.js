@@ -51,6 +51,19 @@ router.post(
       .trim()
       .isLength({ max: 80 })
       .withMessage('Label cannot exceed 80 characters.'),
+    body('addressType')
+      .optional()
+      .isString()
+      .trim()
+      .toLowerCase()
+      .isIn(['wallet', 'contract'])
+      .withMessage('addressType must be either "wallet" or "contract".'),
+    body('contractName')
+      .optional({ values: 'null' })
+      .isString()
+      .trim()
+      .isLength({ max: 120 })
+      .withMessage('contractName cannot exceed 120 characters.'),
     body('notes')
       .optional({ values: 'null' })
       .isString()
@@ -75,6 +88,19 @@ router.put(
       .trim()
       .isLength({ max: 80 })
       .withMessage('Label cannot exceed 80 characters.'),
+    body('addressType')
+      .optional()
+      .isString()
+      .trim()
+      .toLowerCase()
+      .isIn(['wallet', 'contract'])
+      .withMessage('addressType must be either "wallet" or "contract".'),
+    body('contractName')
+      .optional({ values: 'null' })
+      .isString()
+      .trim()
+      .isLength({ max: 120 })
+      .withMessage('contractName cannot exceed 120 characters.'),
     body('notes')
       .optional({ values: 'null' })
       .isString()

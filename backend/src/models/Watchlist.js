@@ -30,6 +30,17 @@ const watchlistSchema = new mongoose.Schema(
       maxlength: [80, 'Custom label cannot exceed 80 characters.'],
       default: '',
     },
+    addressType: {
+      type: String,
+      enum: ['wallet', 'contract'],
+      default: 'wallet',
+    },
+    contractName: {
+      type: String,
+      trim: true,
+      maxlength: [120, 'Contract name cannot exceed 120 characters.'],
+      default: '',
+    },
     notes: {
       type: String,
       trim: true,

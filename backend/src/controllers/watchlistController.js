@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Watchlist = require('../models/Watchlist');
 const WalletAnalysis = require('../models/WalletAnalysis');
+const ContractAnalysis = require('../models/ContractAnalysis');
 const { AppError } = require('../middleware/errorMiddleware');
 const {
   SUPPORTED_CHAINS,
@@ -67,15 +68,67 @@ async function attachLatestAnalyses(entries, userId) {
     });
   }
 
+  const contractEntries = entries.filter((e) => e.addressType === 'contract');
+  const contractStatsMap = new Map();
+  if (contractEntries.length > 0) {
+    const contractPairs = contractEntries.map((entry) => ({
+      normalizedAddress: entry.walletAddress.toLowerCase(),
+      blockchain: entry.blockchain,
+    }));
+    const contractStats = await ContractAnalysis.aggregate([
+      {
+        $match: {
+          userId: new mongoose.Types.ObjectId(userId),
+          $or: contractPairs,
+        },
+      },
+      { $sort: { generatedAt: -1 } },
+      {
+        $group: {
+          _id: {
+            normalizedAddress: '$normalizedAddress',
+            blockchain: '$blockchain',
+          },
+          analysisCount: { $sum: 1 },
+          latestId: { $first: '$_id' },
+          riskScore: { $first: '$riskScore' },
+          riskLevel: { $first: '$riskLevel' },
+          riskCategory: { $first: '$riskCategory' },
+          analyzedAt: { $first: '$generatedAt' },
+          verificationStatus: { $first: '$verificationStatus' },
+        },
+      },
+    ]);
+    for (const row of contractStats) {
+      const key = `${row._id.normalizedAddress}:${row._id.blockchain}`;
+      contractStatsMap.set(key, {
+        analysisCount: row.analysisCount,
+        latestAnalysis: {
+          analysisId: row.latestId.toString(),
+          riskScore: row.riskScore,
+          riskLevel: row.riskLevel,
+          riskCategory: row.riskCategory,
+          analyzedAt: new Date(row.analyzedAt).toISOString(),
+          totalTransactions: 0,
+          analysisSource: 'contract',
+          verificationStatus: row.verificationStatus,
+        },
+      });
+    }
+  }
+
   return entries.map((doc) => {
     const key = `${doc.walletAddress.toLowerCase()}:${doc.blockchain}`;
-    const stats = statsMap.get(key);
+    const isContract = doc.addressType === 'contract';
+    const stats = isContract ? contractStatsMap.get(key) || statsMap.get(key) : statsMap.get(key);
     const latestAnalysis = stats ? stats.latestAnalysis : null;
 
     return {
       id: doc._id.toString(),
       userId: doc.userId.toString(),
       walletAddress: doc.walletAddress,
+      addressType: doc.addressType || 'wallet',
+      contractName: doc.contractName || '',
       blockchain: doc.blockchain,
       chain: doc.blockchain,
       label: doc.label || '',
@@ -132,6 +185,8 @@ async function createWatchlistEntry(req, res, next) {
     const blockchain = typeof rawChain === 'string' ? rawChain.trim().toLowerCase() : 'ethereum';
     const label = typeof req.body.label === 'string' ? req.body.label.trim() : '';
     const notes = typeof req.body.notes === 'string' ? req.body.notes.trim() : '';
+    const addressType = req.body.addressType === 'contract' ? 'contract' : 'wallet';
+    const contractName = typeof req.body.contractName === 'string' ? req.body.contractName.trim() : '';
 
     const validation = isValidWalletAddress(rawAddress, blockchain);
     if (!validation.valid) {
@@ -159,6 +214,8 @@ async function createWatchlistEntry(req, res, next) {
         userId: req.user._id,
         walletAddress: validation.normalized,
         blockchain,
+        addressType,
+        contractName,
         label,
         notes,
         monitoringStatus: 'manual',

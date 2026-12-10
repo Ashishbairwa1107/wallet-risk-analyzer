@@ -1,4 +1,4 @@
-import { CheckCircle2, FileText, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, FileCode2, FileText, GitCompare, ShieldAlert } from 'lucide-react';
 import { AppNotification, NotificationType } from '@/types/wallet';
 
 export const NOTIFICATION_CATEGORY_META: Record<
@@ -33,6 +33,34 @@ export const NOTIFICATION_CATEGORY_META: Record<
     iconWrapperClass: 'border-[#38BDF8]/30 bg-[#38BDF8]/15 text-[#38BDF8]',
     badgeClass: 'border-[#38BDF8]/30 bg-[#38BDF8]/10 text-[#0284C7] dark:text-[#38BDF8]',
   },
+  contract_analysis_completed: {
+    label: 'Contract Analysis Completed',
+    shortLabel: 'Contract',
+    icon: FileCode2,
+    iconWrapperClass: 'border-[#14B8A6]/30 bg-[#14B8A6]/15 text-[#14B8A6]',
+    badgeClass: 'border-[#14B8A6]/30 bg-[#14B8A6]/10 text-[#0F766E] dark:text-[#14B8A6]',
+  },
+  contract_high_risk: {
+    label: 'High/Critical Contract Risk',
+    shortLabel: 'Contract Risk',
+    icon: ShieldAlert,
+    iconWrapperClass: 'border-red-500/30 bg-red-500/15 text-[#EF4444]',
+    badgeClass: 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400',
+  },
+  contract_findings_changed: {
+    label: 'Contract Findings Changed',
+    shortLabel: 'Contract Diff',
+    icon: GitCompare,
+    iconWrapperClass: 'border-amber-500/30 bg-amber-500/15 text-amber-500',
+    badgeClass: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300',
+  },
+  contract_report_generated: {
+    label: 'Contract Report Generated',
+    shortLabel: 'Contract PDF',
+    icon: FileText,
+    iconWrapperClass: 'border-[#38BDF8]/30 bg-[#38BDF8]/15 text-[#38BDF8]',
+    badgeClass: 'border-[#38BDF8]/30 bg-[#38BDF8]/10 text-[#0284C7] dark:text-[#38BDF8]',
+  },
 };
 
 export function formatRelativeTime(isoString: string): string {
@@ -55,6 +83,9 @@ export function formatRelativeTime(isoString: string): string {
 export function getNotificationTargetRoute(notification: AppNotification): string {
   if (notification.metadata?.link && typeof notification.metadata.link === 'string') {
     return notification.metadata.link;
+  }
+  if (notification.contractAnalysisId) {
+    return `/contracts/${notification.contractAnalysisId}`;
   }
   if (notification.analysisId) {
     return `/results/${notification.analysisId}`;

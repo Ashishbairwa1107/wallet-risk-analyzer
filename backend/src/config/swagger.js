@@ -616,6 +616,83 @@ const options = {
           },
         },
       },
+      '/api/contracts/analyze': {
+        post: {
+          tags: ['Smart Contract Risk Analysis'],
+          summary: 'Analyze a deployed smart contract address for security risks, permissions, and behavior',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['contractAddress'],
+                  properties: {
+                    contractAddress: { type: 'string' },
+                    blockchain: { type: 'string', enum: ['ethereum', 'polygon', 'arbitrum', 'bsc'], default: 'ethereum' },
+                    contractName: { type: 'string' },
+                    analysisType: { type: 'string', enum: ['basic', 'vulnerability', 'permissions', 'comprehensive'], default: 'comprehensive' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Smart contract security analysis report' },
+            400: { description: 'Invalid address, EOA address, or unsupported chain' },
+            503: { description: 'Blockchain provider unavailable' },
+          },
+        },
+      },
+      '/api/contracts/history': {
+        get: {
+          tags: ['Smart Contract Risk Analysis'],
+          summary: 'List authenticated user contract analysis history',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Contract analysis history items' }, 401: { description: 'Unauthorized' } },
+        },
+      },
+      '/api/contracts/compare': {
+        post: {
+          tags: ['Smart Contract Risk Analysis'],
+          summary: 'Compare two analyzed smart contracts',
+          responses: { 200: { description: 'Comparison report with compatibility checks' } },
+        },
+      },
+      '/api/contracts/{id}': {
+        get: {
+          tags: ['Smart Contract Risk Analysis'],
+          summary: 'Retrieve a saved smart contract analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Full contract analysis' }, 403: { description: 'Forbidden' }, 404: { description: 'Not found' } },
+        },
+        delete: {
+          tags: ['Smart Contract Risk Analysis'],
+          summary: 'Delete a saved smart contract analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Deleted' } },
+        },
+      },
+      '/api/contracts/{id}/findings': {
+        get: {
+          tags: ['Smart Contract Risk Analysis'],
+          summary: 'Get vulnerability and behavioral findings for a contract analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Findings list' } },
+        },
+      },
+      '/api/contracts/{id}/report': {
+        get: {
+          tags: ['Smart Contract Risk Analysis'],
+          summary: 'Generate and download PDF Smart Contract Security Analysis Report (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'PDF security report' } },
+        },
+      },
     },
   },
   apis: [],

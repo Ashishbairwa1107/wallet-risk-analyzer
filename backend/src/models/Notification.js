@@ -1,7 +1,15 @@
 const mongoose = require('mongoose');
 const { SUPPORTED_CHAINS } = require('../utils/validators');
 
-const NOTIFICATION_TYPES = ['analysis_completed', 'high_risk', 'report_generated'];
+const NOTIFICATION_TYPES = [
+  'analysis_completed',
+  'high_risk',
+  'report_generated',
+  'contract_analysis_completed',
+  'contract_high_risk',
+  'contract_findings_changed',
+  'contract_report_generated',
+];
 
 const notificationSchema = new mongoose.Schema(
   {
@@ -48,6 +56,17 @@ const notificationSchema = new mongoose.Schema(
       ref: 'WalletAnalysis',
       default: undefined,
     },
+    contractAddress: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: undefined,
+    },
+    contractAnalysisId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ContractAnalysis',
+      default: undefined,
+    },
     reportId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Report',
@@ -89,6 +108,8 @@ notificationSchema.methods.toClientJSON = function toClientJSON() {
     walletAddress: this.walletAddress || undefined,
     blockchain: this.blockchain || undefined,
     analysisId: this.analysisId ? this.analysisId.toString() : undefined,
+    contractAddress: this.contractAddress || undefined,
+    contractAnalysisId: this.contractAnalysisId ? this.contractAnalysisId.toString() : undefined,
     reportId: this.reportId ? this.reportId.toString() : undefined,
     metadata: this.metadata || {},
     isRead: Boolean(this.isRead),

@@ -19,6 +19,8 @@ class ModelRegistry:
         self.elliptic_rf_model: Optional[Any] = None
         self.elliptic_iforest_model: Optional[Any] = None
         self.elliptic_meta: Dict[str, Any] = {}
+        self.contract_vuln_model: Optional[Any] = None
+        self.contract_vuln_meta: Dict[str, Any] = {}
         self.reload()
 
     def reload(self) -> None:
@@ -27,6 +29,8 @@ class ModelRegistry:
         self.elliptic_rf_model = None
         self.elliptic_iforest_model = None
         self.elliptic_meta = {}
+        self.contract_vuln_model = None
+        self.contract_vuln_meta = {}
 
         eth_model_path = self.models_dir / "ethereum_wallet_model.joblib"
         eth_meta_path = self.models_dir / "ethereum_wallet_metadata.json"
@@ -46,6 +50,13 @@ class ModelRegistry:
         if elliptic_meta_path.exists():
             self.elliptic_meta = json.loads(elliptic_meta_path.read_text(encoding="utf-8"))
 
+        contract_model_path = self.models_dir / "contract_vulnerability_model.joblib"
+        contract_meta_path = self.models_dir / "contract_vulnerability_metadata.json"
+        if contract_model_path.exists():
+            self.contract_vuln_model = joblib.load(contract_model_path)
+            if contract_meta_path.exists():
+                self.contract_vuln_meta = json.loads(contract_meta_path.read_text(encoding="utf-8"))
+
     def status_summary(self) -> Dict[str, Any]:
         return {
             "ethereum_wallet_model_available": self.ethereum_wallet_model is not None,
@@ -54,6 +65,9 @@ class ModelRegistry:
             "elliptic_iforest_available": self.elliptic_iforest_model is not None,
             "elliptic_model_version": self.elliptic_meta.get("model_version", "unavailable"),
             "elliptic_metrics": self.elliptic_meta.get("evaluation_metrics"),
+            "contract_vulnerability_model_available": self.contract_vuln_model is not None,
+            "contract_vulnerability_model_version": self.contract_vuln_meta.get("model_version", "unavailable"),
+            "contract_vulnerability_metrics": self.contract_vuln_meta.get("evaluation_metrics"),
         }
 
 

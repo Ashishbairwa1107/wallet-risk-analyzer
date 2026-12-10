@@ -14,6 +14,7 @@ import {
   Coins,
   Download,
   ExternalLink,
+  FileCode2,
   GitBranch,
   History,
   Info,
@@ -1237,6 +1238,11 @@ export function WalletIntelligenceProfilePage() {
                               <td className="px-4 py-3 font-mono font-medium text-slate-900 dark:text-[#F8FAFC]">
                                 <div className="flex items-center gap-1.5">
                                   <span title={cp.walletAddress}>{cp.shortAddress}</span>
+                                  {cp.isContractInteraction && (
+                                    <span className="rounded border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#0F766E] dark:text-[#14B8A6]">
+                                      Contract
+                                    </span>
+                                  )}
                                   <CopyButton
                                     value={cp.walletAddress}
                                     label="Copy counterparty address"
@@ -1277,6 +1283,13 @@ export function WalletIntelligenceProfilePage() {
                                   >
                                     <SearchCheck className="h-3 w-3" />
                                     Analyze
+                                  </Link>
+                                  <Link
+                                    to={`/contracts?address=${encodeURIComponent(cp.walletAddress)}&chain=${profile.blockchain}&autorun=1`}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] transition hover:bg-[#14B8A6]/20 dark:text-[#14B8A6]"
+                                  >
+                                    <FileCode2 className="h-3 w-3" />
+                                    Contract
                                   </Link>
                                 </div>
                               </td>

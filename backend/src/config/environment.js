@@ -26,6 +26,22 @@ const env = {
   ML_SERVICE_URL: (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, ''),
   ML_SERVICE_ENABLED: parseBoolean(process.env.ML_SERVICE_ENABLED, false),
   ML_SERVICE_TIMEOUT_MS: parseInteger(process.env.ML_SERVICE_TIMEOUT_MS, 5000),
+  SLITHER_ENABLED: parseBoolean(process.env.SLITHER_ENABLED, false),
+  CONTRACT_ANALYZER_TIMEOUT_MS: Math.min(
+    Math.max(parseInteger(process.env.CONTRACT_ANALYZER_TIMEOUT_MS, 15000), 2000),
+    60000
+  ),
+  CONTRACT_MAX_SOURCE_BYTES: Math.min(
+    Math.max(parseInteger(process.env.CONTRACT_MAX_SOURCE_BYTES, 524288), 32768),
+    2097152
+  ),
+  CONTRACT_SEVERITY_WEIGHTS: {
+    critical: parseInteger(process.env.CONTRACT_WEIGHT_CRITICAL, 25),
+    high: parseInteger(process.env.CONTRACT_WEIGHT_HIGH, 15),
+    medium: parseInteger(process.env.CONTRACT_WEIGHT_MEDIUM, 8),
+    low: parseInteger(process.env.CONTRACT_WEIGHT_LOW, 3),
+    informational: parseInteger(process.env.CONTRACT_WEIGHT_INFO, 0),
+  },
   RISK_THRESHOLDS: {
     lowMax: parseInteger(process.env.RISK_LOW_MAX, 29),
     mediumMax: parseInteger(process.env.RISK_MEDIUM_MAX, 59),

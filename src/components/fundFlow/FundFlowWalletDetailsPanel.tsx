@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   ExternalLink,
+  FileCode2,
   GitBranch,
   SearchCheck,
   ShieldAlert,
@@ -346,6 +347,19 @@ export function FundFlowWalletDetailsPanel({
               >
                 <SearchCheck className="h-3.5 w-3.5" />
                 Run Wallet Risk Analysis
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    `/contracts?address=${encodeURIComponent(node.address)}&chain=${blockchain}&autorun=1`
+                  )
+                }
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#14B8A6]/40 bg-[#14B8A6]/10 px-3 py-2 text-xs font-semibold text-[#0F766E] transition hover:bg-[#14B8A6]/20 dark:text-[#14B8A6]"
+              >
+                <FileCode2 className="h-3.5 w-3.5" />
+                Inspect Smart Contract
               </button>
 
               {node.role !== 'source' && (

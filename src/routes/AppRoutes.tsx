@@ -16,6 +16,7 @@ import { WatchlistPage } from '@/pages/Watchlist/WatchlistPage';
 import { WatchlistDetailPage } from '@/pages/Watchlist/WatchlistDetailPage';
 import { NotificationsPage } from '@/pages/Notifications/NotificationsPage';
 import { ModelEvaluationPage } from '@/pages/ModelEvaluation/ModelEvaluationPage';
+import { SmartContractAnalysisPage } from '@/pages/SmartContracts/SmartContractAnalysisPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
 export function AppRoutes() {
@@ -79,6 +80,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <FundFlowTracingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/contracts"
+        element={
+          <ProtectedRoute>
+            <SmartContractAnalysisPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/contracts/:analysisId"
+        element={
+          <ProtectedRoute>
+            <SmartContractAnalysisPage />
           </ProtectedRoute>
         }
       />

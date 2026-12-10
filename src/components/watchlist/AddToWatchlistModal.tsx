@@ -14,6 +14,8 @@ interface AddToWatchlistModalProps {
   initialAddress?: string;
   initialChain?: BlockchainNetworkId;
   suggestedLabel?: string;
+  addressType?: 'wallet' | 'contract';
+  contractName?: string;
   onSaved?: (entry: WatchlistEntry) => void;
 }
 
@@ -23,6 +25,8 @@ export function AddToWatchlistModal({
   initialAddress = '',
   initialChain,
   suggestedLabel = '',
+  addressType = 'wallet',
+  contractName = '',
   onSaved,
 }: AddToWatchlistModalProps) {
   const { settings } = useSettings();
@@ -32,6 +36,7 @@ export function AddToWatchlistModal({
   const [chain, setChain] = useState<BlockchainNetworkId>(
     initialChain ?? settings.defaultChain
   );
+  const [entryType, setEntryType] = useState<'wallet' | 'contract'>(addressType);
   const [label, setLabel] = useState(suggestedLabel);
   const [notes, setNotes] = useState('');
   const [addressError, setAddressError] = useState<string | undefined>();
@@ -42,13 +47,14 @@ export function AddToWatchlistModal({
     if (open) {
       setAddress(initialAddress);
       setChain(initialChain ?? settings.defaultChain);
+      setEntryType(addressType);
       setLabel(suggestedLabel);
       setNotes('');
       setAddressError(undefined);
       setSubmitError(null);
       setSaving(false);
     }
-  }, [open, initialAddress, initialChain, suggestedLabel, settings.defaultChain]);
+  }, [open, initialAddress, initialChain, addressType, suggestedLabel, settings.defaultChain]);
 
   if (!open) return null;
 
@@ -78,6 +84,8 @@ export function AddToWatchlistModal({
       const created = await addWallet({
         walletAddress: trimmedAddress,
         blockchain: chain,
+        addressType: entryType,
+        contractName: entryType === 'contract' ? contractName || label.trim() : undefined,
         label: label.trim() || undefined,
         notes: notes.trim() || undefined,
       });
@@ -154,6 +162,29 @@ export function AddToWatchlistModal({
             }}
             disabled={saving}
           />
+
+          <div>
+            <span className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Address Type
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {(['wallet', 'contract'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setEntryType(t)}
+                  className={`rounded-lg border px-3 py-2 text-xs font-medium capitalize transition ${
+                    entryType === t
+                      ? 'border-[#38BDF8] bg-[#38BDF8]/10 text-[#0284C7] dark:text-[#38BDF8]'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  {t === 'contract' ? 'Smart Contract' : 'Wallet Address'}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {duplicateDetected && (
             <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">

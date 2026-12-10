@@ -4,6 +4,7 @@ import {
   Bell,
   Bookmark,
   Cpu,
+  FileCode2,
   FileText,
   GitBranch,
   GitCompare,
@@ -33,6 +34,7 @@ const NAV_GROUPS = [
     items: [
       { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
       { to: '/analyze', label: 'Analyze Wallet', icon: SearchCheck },
+      { to: '/contracts', label: 'Smart Contracts', icon: FileCode2 },
       { to: '/intelligence-profile', label: 'Intelligence Profile', icon: UserCheck },
       { to: '/fund-flow', label: 'Fund Flow Tracing', icon: GitBranch },
       { to: '/transactions', label: 'Tx Explorer', icon: ArrowLeftRight },

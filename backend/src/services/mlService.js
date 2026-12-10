@@ -105,7 +105,69 @@ async function checkMlServiceHealth() {
   }
 }
 
+/**
+ * Query the dedicated smart-contract ML endpoint (POST /ml/contract/analyze).
+ * Completely isolated from wallet-transaction and Elliptic Bitcoin models.
+ * Optional for static analysis; never fabricates ML predictions when disabled/unavailable.
+ */
+async function analyzeContractWithMl({
+  contractAddress,
+  blockchain = 'ethereum',
+  extractedFeatures = {},
+}) {
+  if (!env.ML_SERVICE_ENABLED) {
+    return {
+      modelStatus: 'disabled',
+      predictions: null,
+      modelVersion: 'unavailable',
+      featureCoverage: {
+        providedCount: Object.keys(extractedFeatures || {}).length,
+        note: 'ML microservice is disabled (ML_SERVICE_ENABLED=false). Static analysis & transparent rules executed as primary engine.',
+      },
+      explanation:
+        'ML microservice disabled. Static analysis and rule-based vulnerability detection remain primary.',
+    };
+  }
+
+  try {
+    const response = await axios.post(
+      `${env.ML_SERVICE_URL}/ml/contract/analyze`,
+      {
+        contractAddress,
+        blockchain,
+        extractedFeatures,
+      },
+      {
+        timeout: env.ML_SERVICE_TIMEOUT_MS,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+
+    const data = response.data || {};
+    return {
+      modelStatus: data.modelStatus || 'unavailable',
+      predictions: data.predictions ?? null,
+      modelVersion: data.modelVersion || 'unavailable',
+      featureCoverage: data.featureCoverage || {},
+      explanation:
+        data.explanation ||
+        'Contract ML pipeline responded without a trained vulnerability model artifact.',
+    };
+  } catch (err) {
+    return {
+      modelStatus: 'error',
+      predictions: null,
+      modelVersion: 'unavailable',
+      featureCoverage: {
+        providedCount: Object.keys(extractedFeatures || {}).length,
+      },
+      explanation: `Contract ML endpoint unreachable (${err.message}). Using static analysis and transparent rules.`,
+    };
+  }
+}
+
 module.exports = {
   predictWalletRisk,
   checkMlServiceHealth,
+  analyzeContractWithMl,
 };

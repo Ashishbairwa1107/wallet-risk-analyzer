@@ -216,6 +216,118 @@ async function notifyReportGenerated({ userId, analysis, report }) {
   });
 }
 
+/**
+ * Trigger notifications after a Smart Contract Risk Analysis is persisted.
+ * Avoids duplicate notifications on identical retries and emits `contract_findings_changed`
+ * only when findings or risk score genuinely differ from the prior analysis.
+ */
+async function handleContractAnalysisNotifications({
+  userId,
+  contractAnalysis,
+  previousAnalysis = null,
+}) {
+  if (!userId || !contractAnalysis || !contractAnalysis._id) {
+    return { analysisCompleted: null, highRisk: null, findingsChanged: null };
+  }
+
+  const prefs = await getUserNotificationPreferences(userId);
+  const idStr = contractAnalysis._id.toString();
+  const addr = contractAnalysis.normalizedAddress || contractAnalysis.contractAddress;
+  const shortAddr = shortenAddress(addr);
+  const contractLabel = contractAnalysis.contractMetadata?.contractName
+    ? `${contractAnalysis.contractMetadata.contractName} (${shortAddr})`
+    : shortAddr;
+
+  let analysisCompleted = null;
+  if (prefs.analysisCompleted) {
+    analysisCompleted = await createNotificationSafe({
+      userId,
+      type: 'contract_analysis_completed',
+      title: 'Smart Contract Analysis Completed',
+      message: `Security screening of contract ${contractLabel} completed. Risk Score: ${contractAnalysis.riskScore}/100 – ${contractAnalysis.riskCategory}.`,
+      contractAddress: addr,
+      blockchain: contractAnalysis.blockchain,
+      contractAnalysisId: contractAnalysis._id,
+      dedupKey: `${userId.toString()}:contract_analysis_completed:${idStr}`,
+      metadata: {
+        contractAddress: addr,
+        blockchain: contractAnalysis.blockchain,
+        riskScore: contractAnalysis.riskScore,
+        riskCategory: contractAnalysis.riskCategory,
+        verificationStatus: contractAnalysis.verificationStatus,
+        contractAnalysisId: idStr,
+        link: `/contracts/${idStr}`,
+      },
+    });
+  }
+
+  let highRisk = null;
+  const isHighOrCritical =
+    contractAnalysis.riskCategory === 'High Risk' ||
+    contractAnalysis.riskCategory === 'Critical Risk' ||
+    contractAnalysis.riskLevel === 'HIGH' ||
+    contractAnalysis.riskLevel === 'CRITICAL';
+
+  if (prefs.highRisk && isHighOrCritical) {
+    highRisk = await createNotificationSafe({
+      userId,
+      type: 'contract_high_risk',
+      title: 'High or Critical Contract Risk Detected',
+      message: `${contractAnalysis.riskCategory} (${contractAnalysis.riskScore}/100) detected for smart contract ${contractLabel}.`,
+      contractAddress: addr,
+      blockchain: contractAnalysis.blockchain,
+      contractAnalysisId: contractAnalysis._id,
+      dedupKey: `${userId.toString()}:contract_high_risk:${idStr}`,
+      metadata: {
+        contractAddress: addr,
+        blockchain: contractAnalysis.blockchain,
+        riskScore: contractAnalysis.riskScore,
+        riskCategory: contractAnalysis.riskCategory,
+        contractAnalysisId: idStr,
+        link: `/contracts/${idStr}`,
+      },
+    });
+  }
+
+  let findingsChanged = null;
+  if (previousAnalysis && prefs.analysisCompleted) {
+    const prevIds = new Set(
+      (previousAnalysis.vulnerabilityFindings || []).map((f) => f.id || f.vulnerabilityName)
+    );
+    const currIds = new Set(
+      (contractAnalysis.vulnerabilityFindings || []).map((f) => f.id || f.vulnerabilityName)
+    );
+    const idsDiffer =
+      prevIds.size !== currIds.size || [...currIds].some((fid) => !prevIds.has(fid));
+    const scoreChanged = previousAnalysis.riskScore !== contractAnalysis.riskScore;
+
+    if (idsDiffer || scoreChanged) {
+      findingsChanged = await createNotificationSafe({
+        userId,
+        type: 'contract_findings_changed',
+        title: 'Contract Analysis Findings Changed',
+        message: `New analysis for ${contractLabel} differs from prior scan (Score: ${previousAnalysis.riskScore} → ${contractAnalysis.riskScore}, Findings: ${prevIds.size} → ${currIds.size}).`,
+        contractAddress: addr,
+        blockchain: contractAnalysis.blockchain,
+        contractAnalysisId: contractAnalysis._id,
+        dedupKey: `${userId.toString()}:contract_findings_changed:${idStr}`,
+        metadata: {
+          contractAddress: addr,
+          blockchain: contractAnalysis.blockchain,
+          previousScore: previousAnalysis.riskScore,
+          riskScore: contractAnalysis.riskScore,
+          previousFindingCount: prevIds.size,
+          findingCount: currIds.size,
+          contractAnalysisId: idStr,
+          link: `/contracts/${idStr}`,
+        },
+      });
+    }
+  }
+
+  return { analysisCompleted, highRisk, findingsChanged };
+}
+
 module.exports = {
   normalizePreferences,
   getUserNotificationPreferences,
@@ -223,4 +335,5 @@ module.exports = {
   notifyHighRiskDetected,
   handleAnalysisNotifications,
   notifyReportGenerated,
+  handleContractAnalysisNotifications,
 };
