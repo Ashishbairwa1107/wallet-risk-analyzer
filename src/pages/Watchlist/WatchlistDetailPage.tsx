@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Brain,
   Calendar,
   ExternalLink,
   Eye,
@@ -135,14 +136,26 @@ export function WatchlistDetailPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {item.latestAnalysisId && (
-              <button
-                type="button"
-                onClick={() => navigate(`/results/${item.latestAnalysisId}`)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-[#14B8A6] hover:text-[#14B8A6] dark:border-[#263449] dark:bg-[#172033] dark:text-slate-200"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                Open Latest Analysis
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/results/${item.latestAnalysisId}`)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-[#14B8A6] hover:text-[#14B8A6] dark:border-[#263449] dark:bg-[#172033] dark:text-slate-200"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Open Latest Analysis
+                </button>
+                {item.addressType !== 'contract' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/xai/${item.latestAnalysisId}`)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-700 transition hover:bg-violet-500/20 dark:text-violet-300"
+                  >
+                    <Brain className="h-3.5 w-3.5" />
+                    Open XAI Explanation
+                  </button>
+                )}
+              </>
             )}
 
             <Link

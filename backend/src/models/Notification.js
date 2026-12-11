@@ -9,6 +9,7 @@ const NOTIFICATION_TYPES = [
   'contract_high_risk',
   'contract_findings_changed',
   'contract_report_generated',
+  'xai_explanation_generated',
 ];
 
 const notificationSchema = new mongoose.Schema(

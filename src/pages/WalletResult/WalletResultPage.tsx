@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   BookmarkCheck,
   BookmarkPlus,
+  Brain,
   Check,
   Copy,
   Download,
@@ -262,6 +263,15 @@ export function WalletResultPage() {
             >
               <BookmarkCheck className="h-3.5 w-3.5 text-[#14B8A6]" />
               {saved ? 'Saved' : 'Save History'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate(`/xai/${result.analysisId}`)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-700 transition hover:bg-violet-500/20 dark:text-violet-300"
+            >
+              <Brain className="h-3.5 w-3.5" />
+              Explain This Risk Score
             </button>
 
             <Link

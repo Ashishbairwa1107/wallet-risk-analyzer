@@ -328,6 +328,45 @@ async function handleContractAnalysisNotifications({
   return { analysisCompleted, highRisk, findingsChanged };
 }
 
+/**
+ * Create an `xai_explanation_generated` notification once per (user, analysis, modelVersion).
+ */
+async function notifyXaiExplanationGenerated({ userId, explanation }) {
+  if (!userId || !explanation || !explanation.walletAnalysisId) {
+    return null;
+  }
+
+  const prefs = await getUserNotificationPreferences(userId);
+  if (!prefs.analysisCompleted) {
+    return null;
+  }
+
+  const analysisIdStr = explanation.walletAnalysisId.toString();
+  const shortAddr = shortenAddress(explanation.walletAddress);
+  const modelVer = explanation.modelVersion || 'unknown';
+
+  return createNotificationSafe({
+    userId,
+    type: 'xai_explanation_generated',
+    title: 'XAI Risk Explanation Generated',
+    message: `Explainable AI breakdown generated for wallet ${shortAddr} (${explanation.riskCategory} Risk, ${explanation.riskScore}/100) using ${explanation.explanationMethod}.`,
+    walletAddress: explanation.walletAddress,
+    blockchain: explanation.blockchain,
+    analysisId: explanation.walletAnalysisId,
+    dedupKey: `${userId.toString()}:xai_explanation:${analysisIdStr}:${modelVer}`,
+    metadata: {
+      walletAddress: explanation.walletAddress,
+      blockchain: explanation.blockchain,
+      riskScore: explanation.riskScore,
+      riskCategory: explanation.riskCategory,
+      modelVersion: modelVer,
+      explanationMethod: explanation.explanationMethod,
+      analysisId: analysisIdStr,
+      link: `/xai/${analysisIdStr}`,
+    },
+  });
+}
+
 module.exports = {
   normalizePreferences,
   getUserNotificationPreferences,
@@ -336,4 +375,5 @@ module.exports = {
   handleAnalysisNotifications,
   notifyReportGenerated,
   handleContractAnalysisNotifications,
+  notifyXaiExplanationGenerated,
 };

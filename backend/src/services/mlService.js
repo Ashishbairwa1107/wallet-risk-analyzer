@@ -166,8 +166,171 @@ async function analyzeContractWithMl({
   }
 }
 
+/**
+ * Query the FastAPI ML service for SHAP / model-compatible local explanations (POST /ml/explain).
+ */
+async function explainWalletWithMl({
+  analysisId = null,
+  featureValues = {},
+  blockchain = 'ethereum',
+  modelVersion = null,
+  featureSchemaVersion = null,
+  targetClass = null,
+}) {
+  if (!env.ML_SERVICE_ENABLED) {
+    return {
+      modelAvailable: false,
+      explanationStatus: 'ml_disabled',
+      mlStatus: 'disabled',
+      message: 'ML microservice is disabled (ML_SERVICE_ENABLED=false).',
+    };
+  }
+
+  try {
+    const response = await axios.post(
+      `${env.ML_SERVICE_URL}/ml/explain`,
+      {
+        analysis_id: analysisId,
+        feature_values: featureValues,
+        blockchain,
+        model_scope: 'ethereum_wallet',
+        model_version: modelVersion,
+        feature_schema_version: featureSchemaVersion,
+        target_class: targetClass,
+      },
+      {
+        timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 10000),
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+
+    const data = response.data || {};
+    if (!data.model_available || data.explanation_status === 'model_unavailable') {
+      return {
+        modelAvailable: false,
+        explanationStatus: data.explanation_status || 'model_unavailable',
+        mlStatus: data.ml_status || 'unavailable',
+        modelName: data.model_name || 'unavailable',
+        modelVersion: data.model_version || 'unavailable',
+        featureSchemaVersion: data.feature_schema_version || 'wallet-features-v1',
+        explanationCoverage: data.explanation_coverage || {},
+        limitations: Array.isArray(data.limitations) ? data.limitations : [],
+        message: data.message || 'No trained ML model artifact loaded in FastAPI service.',
+      };
+    }
+
+    return {
+      modelAvailable: true,
+      explanationStatus: data.explanation_status || 'success',
+      mlStatus: data.ml_status || 'trained_model',
+      modelName: data.model_name || 'Scikit-learn Model',
+      modelVersion: data.model_version || 'ml-v1',
+      modelArchitecture: data.model_architecture || null,
+      featureSchemaVersion: data.feature_schema_version || 'wallet-features-v1',
+      explanationMethod: data.explanation_method || 'SHAP',
+      explainerType: data.explainer_type || null,
+      predictedClass: data.predicted_class ?? null,
+      explainedClass: data.explained_class ?? null,
+      classLabels: Array.isArray(data.class_labels) ? data.class_labels : [],
+      classProbabilities: data.class_probabilities || {},
+      prediction: data.prediction || null,
+      riskScore: typeof data.risk_score === 'number' ? data.risk_score : null,
+      riskLevel: data.risk_level || null,
+      confidence: typeof data.confidence === 'number' ? data.confidence : null,
+      baseValue: typeof data.base_value === 'number' ? data.base_value : null,
+      modelOutput: typeof data.model_output === 'number' ? data.model_output : null,
+      reconstructedOutput: typeof data.reconstructed_output === 'number' ? data.reconstructed_output : null,
+      additivityVerified: Boolean(data.additivity_verified),
+      additivityError: typeof data.additivity_error === 'number' ? data.additivity_error : null,
+      outputSpace: data.output_space || null,
+      featureContributions: Array.isArray(data.feature_contributions) ? data.feature_contributions : [],
+      topRiskFactors: Array.isArray(data.top_risk_factors) ? data.top_risk_factors : [],
+      riskReducingFactors: Array.isArray(data.risk_reducing_factors) ? data.risk_reducing_factors : [],
+      explanationCoverage: data.explanation_coverage || {},
+      extractedFeatures: data.extracted_features || {},
+      limitations: Array.isArray(data.limitations) ? data.limitations : [],
+      message: data.message || 'Explanation returned by FastAPI ML service.',
+    };
+  } catch (err) {
+    const status = err.response?.status;
+    const detail = err.response?.data?.detail;
+    return {
+      modelAvailable: false,
+      explanationStatus: status === 409 ? 'model_version_mismatch' : status === 422 ? 'unsupported_model' : 'error',
+      httpStatus: status || null,
+      mlStatus: 'error',
+      message: detail || `ML explain endpoint error (${err.message}).`,
+    };
+  }
+}
+
+/**
+ * Query global model importance from the FastAPI ML service (GET /ml/global-importance).
+ */
+async function getGlobalMlImportance(modelScope = 'ethereum_wallet') {
+  if (!env.ML_SERVICE_ENABLED) {
+    return {
+      modelAvailable: false,
+      modelScope,
+      modelName: 'unavailable',
+      modelVersion: 'unavailable',
+      featureSchemaVersion: 'wallet-features-v1',
+      importanceMethod: 'unavailable',
+      shapSummarySupported: false,
+      globalImportance: [],
+      featureDistributions: {},
+      shapSummaryPoints: [],
+      limitations: ['ML microservice integration is disabled (ML_SERVICE_ENABLED=false).'],
+      message: 'ML microservice is disabled.',
+    };
+  }
+
+  try {
+    const response = await axios.get(`${env.ML_SERVICE_URL}/ml/global-importance`, {
+      params: { model_scope: modelScope },
+      timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 5000),
+    });
+    const d = response.data || {};
+    return {
+      modelAvailable: Boolean(d.model_available),
+      modelScope: d.model_scope || modelScope,
+      modelName: d.model_name || 'unavailable',
+      modelVersion: d.model_version || 'unavailable',
+      modelArchitecture: d.model_architecture || null,
+      featureSchemaVersion: d.feature_schema_version || 'wallet-features-v1',
+      datasetName: d.dataset_name || null,
+      trainingDate: d.training_date || null,
+      importanceMethod: d.importance_method || 'unavailable',
+      shapSummarySupported: Boolean(d.shap_summary_supported),
+      evaluationMetrics: d.evaluation_metrics || null,
+      globalImportance: Array.isArray(d.global_importance) ? d.global_importance : [],
+      featureDistributions: d.feature_distributions || {},
+      shapSummaryPoints: Array.isArray(d.shap_summary_points) ? d.shap_summary_points : [],
+      limitations: Array.isArray(d.limitations) ? d.limitations : [],
+      message: d.message || 'Global model explainability queried.',
+    };
+  } catch (err) {
+    return {
+      modelAvailable: false,
+      modelScope,
+      modelName: 'unavailable',
+      modelVersion: 'unavailable',
+      featureSchemaVersion: 'wallet-features-v1',
+      importanceMethod: 'error',
+      shapSummarySupported: false,
+      globalImportance: [],
+      featureDistributions: {},
+      shapSummaryPoints: [],
+      limitations: [`Failed to reach ML service global explainability endpoint: ${err.message}`],
+      message: `ML service unreachable (${err.message}).`,
+    };
+  }
+}
+
 module.exports = {
   predictWalletRisk,
   checkMlServiceHealth,
   analyzeContractWithMl,
+  explainWalletWithMl,
+  getGlobalMlImportance,
 };

@@ -693,6 +693,72 @@ const options = {
           responses: { 200: { description: 'PDF security report' } },
         },
       },
+      '/api/xai/explain': {
+        post: {
+          tags: ['Explainable AI (XAI)'],
+          summary: 'Generate or retrieve SHAP / baseline feature explanation for an analyzed wallet',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    walletAnalysisId: { type: 'string' },
+                    walletAddress: { type: 'string' },
+                    blockchain: { type: 'string', enum: ['ethereum', 'polygon', 'arbitrum', 'bsc'] },
+                    refreshAnalysis: { type: 'boolean' },
+                    forceRegenerate: { type: 'boolean' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Local XAI feature contributions and narrative' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Analysis not found' },
+          },
+        },
+      },
+      '/api/xai/history': {
+        get: {
+          tags: ['Explainable AI (XAI)'],
+          summary: 'List persisted XAI explanations for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'XAI explanation history' } },
+        },
+      },
+      '/api/xai/global-importance': {
+        get: {
+          tags: ['Explainable AI (XAI)'],
+          summary: 'Retrieve global model feature importance and evaluation metrics',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Global explainability metrics' } },
+        },
+      },
+      '/api/xai/compare': {
+        post: {
+          tags: ['Explainable AI (XAI)'],
+          summary: 'Compare two analyzed wallets and their local XAI feature contributions',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Side-by-side XAI comparison' } },
+        },
+      },
+      '/api/xai/{analysisId}': {
+        get: {
+          tags: ['Explainable AI (XAI)'],
+          summary: 'Retrieve persisted XAI explanation for a wallet analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'analysisId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            200: { description: 'XAI explanation details' },
+            403: { description: 'Forbidden' },
+            404: { description: 'Not found' },
+          },
+        },
+      },
     },
   },
   apis: [],

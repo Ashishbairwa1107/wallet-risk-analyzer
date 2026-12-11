@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Bookmark,
   BookmarkPlus,
+  Brain,
   Clock,
   Eye,
   LayoutGrid,
@@ -451,20 +452,33 @@ export function WatchlistPage() {
                             </button>
 
                             {entry.latestAnalysisId && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  navigate(
-                                    entry.addressType === 'contract'
-                                      ? `/contracts/${entry.latestAnalysisId}`
-                                      : `/results/${entry.latestAnalysisId}`
-                                  )
-                                }
-                                title="Open latest analysis"
-                                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-[#14B8A6] hover:text-[#14B8A6] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
-                              >
-                                Latest
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    navigate(
+                                      entry.addressType === 'contract'
+                                        ? `/contracts/${entry.latestAnalysisId}`
+                                        : `/results/${entry.latestAnalysisId}`
+                                    )
+                                  }
+                                  title="Open latest analysis"
+                                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-[#14B8A6] hover:text-[#14B8A6] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
+                                >
+                                  Latest
+                                </button>
+                                {entry.addressType !== 'contract' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => navigate(`/xai/${entry.latestAnalysisId}`)}
+                                    title="Open Explainable AI risk explanation"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-semibold text-violet-700 transition hover:bg-violet-500/20 dark:text-violet-300"
+                                  >
+                                    <Brain className="h-3.5 w-3.5" />
+                                    Explain
+                                  </button>
+                                )}
+                              </>
                             )}
 
                             <Link
@@ -609,13 +623,25 @@ export function WatchlistPage() {
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       {entry.latestAnalysisId && (
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/results/${entry.latestAnalysisId}`)}
-                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-[#14B8A6] hover:text-[#14B8A6] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
-                        >
-                          Latest Analysis
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/results/${entry.latestAnalysisId}`)}
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-[#14B8A6] hover:text-[#14B8A6] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
+                          >
+                            Latest Analysis
+                          </button>
+                          {entry.addressType !== 'contract' && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/xai/${entry.latestAnalysisId}`)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-500/20 dark:text-violet-300"
+                            >
+                              <Brain className="h-3.5 w-3.5" />
+                              Explain Risk
+                            </button>
+                          )}
+                        </>
                       )}
                       <Link
                         to={`/analyze?address=${encodeURIComponent(entry.walletAddress)}&chain=${entry.blockchain}&autorun=1`}

@@ -19,6 +19,7 @@ const watchlistRoutes = require('./routes/watchlistRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const fundFlowRoutes = require('./routes/fundFlowRoutes');
 const contractRoutes = require('./routes/contractRoutes');
+const xaiRoutes = require('./routes/xaiRoutes');
 const { checkMlServiceHealth } = require('./services/mlService');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
@@ -109,6 +110,7 @@ app.use('/api/watchlist', watchlistRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/fund-flow', fundFlowRoutes);
 app.use('/api/contracts', contractRoutes);
+app.use('/api/xai', xaiRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/wallet', intelligenceProfileRoutes);
 app.use('/api/wallet', compareRoutes);

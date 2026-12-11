@@ -83,6 +83,15 @@ const SEVERITY_DOT_COLOR: Record<string, string> = {
   low: '#38BDF8',
 };
 
+const TIMELINE_TO_MODEL_FEATURE: Record<string, string> = {
+  volume_spike: 'value_spike_ratio',
+  rapid_transfer: 'rapid_turnaround_count',
+  frequency_shift: 'tx_per_day',
+  large_transaction: 'max_transaction_value',
+  repeated_interval: 'tx_per_day',
+  activity_pattern_change: 'in_out_tx_ratio',
+};
+
 function getBarFillColor(bucket: BehavioralTimelineBucket): string {
   if (bucket.hasSuspicious) return '#EF4444';
   if (bucket.hasAnomaly) {
@@ -834,6 +843,11 @@ export function BehavioralTimeline({
                       <p className="mt-2 line-clamp-2 text-xs font-semibold text-slate-900 dark:text-[#F8FAFC]">
                         {evt.title}
                       </p>
+                      {TIMELINE_TO_MODEL_FEATURE[evt.type] && (
+                        <p className="mt-1 font-mono text-[10px] text-slate-500 dark:text-[#94A3B8]">
+                          Related feature: {TIMELINE_TO_MODEL_FEATURE[evt.type]}
+                        </p>
+                      )}
 
                       <div className="mt-2 flex w-full items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#94A3B8]">
                         <span className="inline-flex items-center gap-1">

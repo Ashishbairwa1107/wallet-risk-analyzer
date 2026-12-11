@@ -291,7 +291,8 @@ export type NotificationType =
   | 'contract_analysis_completed'
   | 'contract_high_risk'
   | 'contract_findings_changed'
-  | 'contract_report_generated';
+  | 'contract_report_generated'
+  | 'xai_explanation_generated';
 
 export interface NotificationIndicatorSummary {
   id?: string;
@@ -1254,5 +1255,180 @@ export interface ContractComparisonResult {
     statusB: ContractVerificationStatus;
     coverageA: number | null;
     coverageB: number | null;
+  };
+}
+
+export type XAIContributionDirection = 'risk_increasing' | 'risk_reducing' | 'neutral';
+
+export interface XAIFeatureContribution {
+  rank: number;
+  featureName: string;
+  displayName: string;
+  featureValue: number | string;
+  contributionValue: number;
+  absContribution: number;
+  direction: XAIContributionDirection;
+  relativeImportance: number;
+  explanation: string;
+}
+
+export interface XAIExplanationCoverage {
+  expectedFeatures: number;
+  providedFeatures: number;
+  missingFeatures?: string[];
+  coverageRatio: number;
+  extraFeaturesIgnored?: string[];
+  transformedFeatureCount?: number;
+}
+
+export interface XAIExplanationResult {
+  explanationId: string;
+  analysisId: string;
+  walletAnalysisId: string;
+  walletAddress: string;
+  blockchain: BlockchainNetworkId;
+  riskScore: number;
+  riskCategory: RiskCategory;
+  riskLevel: string;
+  modelName: string;
+  modelVersion: string;
+  modelArchitecture?: string | null;
+  featureSchemaVersion: string;
+  explanationMethod: string;
+  explainerType?: string | null;
+  explanationStatus: 'success' | 'rule_based_fallback' | 'model_unavailable' | 'error';
+  mlModelAvailable: boolean;
+  isRuleBasedFallback: boolean;
+  predictedClass?: string | number | null;
+  explainedClass?: string | number | null;
+  classLabels?: Array<string | number>;
+  classProbabilities?: Record<string, number>;
+  baseValue: number | null;
+  modelOutput: number | null;
+  reconstructedOutput?: number | null;
+  outputSpace?: string | null;
+  additivityVerified?: boolean;
+  additivityError?: number | null;
+  featureContributions: XAIFeatureContribution[];
+  topRiskFactors: XAIFeatureContribution[];
+  riskReducingFactors: XAIFeatureContribution[];
+  explanationCoverage: XAIExplanationCoverage;
+  narrativeSummary: string;
+  narrativeDetails: string[];
+  limitations: string[];
+  analysisTimestamp?: string | null;
+  generatedAt: string;
+  historicalVersions?: {
+    explanationId: string;
+    modelVersion: string;
+    explanationMethod: string;
+    explanationStatus: string;
+    generatedAt: string;
+  }[];
+  dataSource?: 'backend' | 'demo';
+}
+
+export interface XAIHistoryItem {
+  explanationId: string;
+  analysisId: string;
+  walletAddress: string;
+  blockchain: BlockchainNetworkId;
+  riskScore: number;
+  riskCategory: RiskCategory;
+  modelName: string;
+  modelVersion: string;
+  explanationMethod: string;
+  explanationStatus: string;
+  mlModelAvailable: boolean;
+  topRiskFactor: string | null;
+  generatedAt: string;
+  dataSource?: 'backend' | 'demo';
+}
+
+export interface XAIComparisonWalletMetrics {
+  riskScore: number;
+  riskCategory: RiskCategory;
+  transactionFrequency: number;
+  incomingVolume: number;
+  outgoingVolume: number;
+  uniqueCounterparties: number;
+  topRiskFactor: string;
+  modelVersion: string;
+}
+
+export interface XAIComparisonResult {
+  compatible: boolean;
+  compatibilityWarnings: string[];
+  walletA: XAIExplanationResult & { metrics: XAIComparisonWalletMetrics };
+  walletB: XAIExplanationResult & { metrics: XAIComparisonWalletMetrics };
+  sharedRiskIndicators: string[];
+  differentRiskIndicators: {
+    featureName: string;
+    displayName: string;
+    presentIn: 'Wallet A' | 'Wallet B';
+  }[];
+  featureComparisonChart: {
+    featureName: string;
+    displayName: string;
+    walletAContribution: number;
+    walletBContribution: number;
+    walletAValue: number | string;
+    walletBValue: number | string;
+    maxAbs: number;
+  }[];
+  dataSource?: 'backend' | 'demo';
+}
+
+export interface GlobalImportanceItem {
+  rank: number;
+  featureName: string;
+  displayName: string;
+  importanceValue: number;
+  meanAbsShap?: number | null;
+  relativeImportance: number;
+  directionHint?: string | null;
+}
+
+export interface GlobalModelIntelligence {
+  modelAvailable: boolean;
+  modelScope: string;
+  modelName: string;
+  modelVersion: string;
+  modelArchitecture?: string | null;
+  featureSchemaVersion: string;
+  datasetName?: string | null;
+  trainingDate?: string | null;
+  importanceMethod: string;
+  shapSummarySupported: boolean;
+  evaluationMetrics?: {
+    precision?: number;
+    recall?: number;
+    f1_score?: number;
+    pr_auc?: number;
+    confusion_matrix?: number[][];
+    [key: string]: unknown;
+  } | null;
+  globalImportance: GlobalImportanceItem[];
+  featureDistributions?: Record<
+    string,
+    { mean: number; std: number; min: number; median: number; max: number }
+  >;
+  shapSummaryPoints?: {
+    featureName: string;
+    displayName: string;
+    featureValue: number;
+    shapValue: number;
+  }[];
+  limitations: string[];
+  message: string;
+  ruleBaselineSpecification?: {
+    modelVersion: string;
+    dimensions: {
+      name: string;
+      displayName: string;
+      maxPoints: number;
+      floorPoints: number;
+    }[];
+    note: string;
   };
 }

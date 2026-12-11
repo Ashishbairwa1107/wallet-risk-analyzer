@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   BookmarkCheck,
   BookmarkPlus,
+  Brain,
   Calendar,
   Clock,
   Coins,
@@ -55,6 +56,8 @@ import {
   getIntelligenceProfileById,
   getIntelligenceProfileHistory,
 } from '@/services/walletService';
+import { getXaiHistory } from '@/services/xaiService';
+import { XAIHistoryItem } from '@/types/wallet';
 import {
   LOW_RISK_DEMO_WALLET,
   PRIMARY_DEMO_WALLET,
@@ -119,6 +122,31 @@ export function WalletIntelligenceProfilePage() {
 
   const [watchlistModalOpen, setWatchlistModalOpen] = useState(false);
   const [showHistoryPanel, setShowHistoryPanel] = useState(false);
+  const [matchingXai, setMatchingXai] = useState<XAIHistoryItem | null>(null);
+
+  useEffect(() => {
+    if (!profile) {
+      setMatchingXai(null);
+      return;
+    }
+    let active = true;
+    getXaiHistory({ useDemoMode })
+      .then((list) => {
+        if (!active) return;
+        const found = list.find(
+          (item) =>
+            item.walletAddress.toLowerCase() === profile.walletAddress.toLowerCase() &&
+            item.blockchain === profile.blockchain
+        );
+        setMatchingXai(found ?? null);
+      })
+      .catch(() => {
+        if (active) setMatchingXai(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile, useDemoMode]);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -643,6 +671,17 @@ export function WalletIntelligenceProfilePage() {
                   >
                     <GitBranch className="h-3.5 w-3.5" />
                     Trace Fund Flow
+                  </Link>
+                  <Link
+                    to={
+                      matchingXai
+                        ? `/xai/${matchingXai.analysisId}`
+                        : `/xai?address=${encodeURIComponent(profile.walletAddress)}&chain=${profile.blockchain}&autorun=1`
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-500/20 dark:text-violet-300"
+                  >
+                    <Brain className="h-3.5 w-3.5" />
+                    Explain Risk (XAI)
                   </Link>
                 </div>
               </div>
@@ -1357,6 +1396,51 @@ export function WalletIntelligenceProfilePage() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </section>
+            )}
+
+            {/* Model-Supported XAI Summary (Distinct from Rule-Based Behavioral Insights) */}
+            {matchingXai && (
+              <section className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-5 dark:bg-violet-500/10">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Brain className="h-4 w-4 text-violet-500" />
+                    <div>
+                      <h2 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                        Model-Supported Risk Attribution (Explainable AI)
+                      </h2>
+                      <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                        Distinct from rule-based profile insights · Method: {matchingXai.explanationMethod} ({matchingXai.modelVersion})
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to={`/xai/${matchingXai.analysisId}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+                  >
+                    Inspect Full XAI Breakdown
+                  </Link>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                  <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-[#263449] dark:bg-[#111827]">
+                    <span className="text-slate-500 dark:text-[#94A3B8]">Latest Risk Score</span>
+                    <p className="mt-0.5 font-mono font-bold text-slate-900 dark:text-[#F8FAFC]">
+                      {matchingXai.riskScore} / 100 ({matchingXai.riskCategory})
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-[#263449] dark:bg-[#111827]">
+                    <span className="text-slate-500 dark:text-[#94A3B8]">Top Risk-Driving Feature</span>
+                    <p className="mt-0.5 font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                      {matchingXai.topRiskFactor || 'None above baseline'}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-[#263449] dark:bg-[#111827]">
+                    <span className="text-slate-500 dark:text-[#94A3B8]">Attribution Source</span>
+                    <p className="mt-0.5 font-medium text-slate-900 dark:text-[#F8FAFC]">
+                      {matchingXai.mlModelAvailable ? 'Trained ML SHAP' : 'Rule-Based Attribution'}
+                    </p>
+                  </div>
                 </div>
               </section>
             )}

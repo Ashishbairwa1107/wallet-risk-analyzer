@@ -1,4 +1,4 @@
-import { CheckCircle2, FileCode2, FileText, GitCompare, ShieldAlert } from 'lucide-react';
+import { Brain, CheckCircle2, FileCode2, FileText, GitCompare, ShieldAlert } from 'lucide-react';
 import { AppNotification, NotificationType } from '@/types/wallet';
 
 export const NOTIFICATION_CATEGORY_META: Record<
@@ -60,6 +60,13 @@ export const NOTIFICATION_CATEGORY_META: Record<
     icon: FileText,
     iconWrapperClass: 'border-[#38BDF8]/30 bg-[#38BDF8]/15 text-[#38BDF8]',
     badgeClass: 'border-[#38BDF8]/30 bg-[#38BDF8]/10 text-[#0284C7] dark:text-[#38BDF8]',
+  },
+  xai_explanation_generated: {
+    label: 'XAI Explanation Ready',
+    shortLabel: 'XAI',
+    icon: Brain,
+    iconWrapperClass: 'border-violet-500/30 bg-violet-500/15 text-violet-500',
+    badgeClass: 'border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-300',
   },
 };
 

@@ -17,6 +17,7 @@ import { WatchlistDetailPage } from '@/pages/Watchlist/WatchlistDetailPage';
 import { NotificationsPage } from '@/pages/Notifications/NotificationsPage';
 import { ModelEvaluationPage } from '@/pages/ModelEvaluation/ModelEvaluationPage';
 import { SmartContractAnalysisPage } from '@/pages/SmartContracts/SmartContractAnalysisPage';
+import { ExplainableAIPage } from '@/pages/ExplainableAI/ExplainableAIPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
 export function AppRoutes() {
@@ -48,6 +49,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <WalletResultPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/xai"
+        element={
+          <ProtectedRoute>
+            <ExplainableAIPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/xai/:analysisId"
+        element={
+          <ProtectedRoute>
+            <ExplainableAIPage />
           </ProtectedRoute>
         }
       />

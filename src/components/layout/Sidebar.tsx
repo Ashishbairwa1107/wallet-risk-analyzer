@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Bell,
   Bookmark,
+  Brain,
   Cpu,
   FileCode2,
   FileText,
@@ -53,6 +54,7 @@ const NAV_GROUPS = [
   {
     heading: 'System & ML',
     items: [
+      { to: '/xai', label: 'Explainable AI', icon: Brain },
       { to: '/model-evaluation', label: 'ML Performance', icon: Cpu },
       { to: '/settings', label: 'Settings', icon: Settings },
     ],

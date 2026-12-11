@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
+  Brain,
   ExternalLink,
   FileCode2,
   GitBranch,
@@ -347,6 +348,21 @@ export function FundFlowWalletDetailsPanel({
               >
                 <SearchCheck className="h-3.5 w-3.5" />
                 Run Wallet Risk Analysis
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    node.riskAssessment?.analysisId
+                      ? `/xai/${node.riskAssessment.analysisId}`
+                      : `/xai?address=${encodeURIComponent(node.address)}&chain=${blockchain}&autorun=1`
+                  )
+                }
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-700 transition hover:bg-violet-500/20 dark:text-violet-300"
+              >
+                <Brain className="h-3.5 w-3.5" />
+                {node.riskAssessment?.analysisId ? 'Inspect XAI Explanation' : 'Explain Risk in XAI'}
               </button>
 
               <button
