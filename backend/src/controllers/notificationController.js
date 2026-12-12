@@ -16,6 +16,9 @@ function formatNotification(doc) {
     blockchain: doc.blockchain || undefined,
     analysisId: doc.analysisId ? doc.analysisId.toString() : undefined,
     reportId: doc.reportId ? doc.reportId.toString() : undefined,
+    relationshipAnalysisId: doc.relationshipAnalysisId
+      ? doc.relationshipAnalysisId.toString()
+      : undefined,
     metadata: doc.metadata || {},
     isRead: Boolean(doc.isRead),
     createdAt: doc.createdAt instanceof Date ? doc.createdAt.toISOString() : doc.createdAt,

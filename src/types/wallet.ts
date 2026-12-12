@@ -292,7 +292,8 @@ export type NotificationType =
   | 'contract_high_risk'
   | 'contract_findings_changed'
   | 'contract_report_generated'
-  | 'xai_explanation_generated';
+  | 'xai_explanation_generated'
+  | 'relationship_alert';
 
 export interface NotificationIndicatorSummary {
   id?: string;
@@ -1431,4 +1432,256 @@ export interface GlobalModelIntelligence {
     }[];
     note: string;
   };
+}
+
+export type RelationshipRiskDisplayCategory = RiskCategory | 'Not Analyzed';
+
+export interface RelationshipThresholds {
+  repeatedMinCount: number;
+  shortIntervalMinutes: number;
+  highFrequencyDailyMultiplier: number;
+  concentrationThresholdRatio: number;
+  smallValueEthThreshold: number;
+  smallValueTokenThreshold: number;
+  minReciprocalCount: number;
+  sequentialWindowMinutes: number;
+}
+
+export interface RelationshipAssetVolume {
+  symbol: string;
+  assetType: 'native' | 'erc20';
+  tokenAddress: string | null;
+  totalVolume: number;
+  txCount: number;
+}
+
+export interface RelationshipOverviewMetrics {
+  totalWalletsAnalyzed: number;
+  connectedWallets: number;
+  totalNodesInGraph?: number;
+  sharedCounterparties: number;
+  sharedCounterpartyPairs?: number;
+  repeatedRelationships: number;
+  highRiskConnectedWallets: number;
+  detectedRelationshipPatterns: number;
+}
+
+export interface RelationshipNode {
+  id: string;
+  address: string;
+  shortAddress: string;
+  role: 'root' | 'direct' | 'multi_hop';
+  hopDistance: number | null;
+  totalTransactions: number;
+  incomingTransactions: number;
+  outgoingTransactions: number;
+  connectedWalletCount: number;
+  sharedCounterpartyCount: number;
+  incomingVolumeByAsset: RelationshipAssetVolume[];
+  outgoingVolumeByAsset: RelationshipAssetVolume[];
+  existingRiskScore: number | null;
+  existingRiskCategory: RelationshipRiskDisplayCategory;
+  analysisStatus: 'Analyzed' | 'Not Analyzed';
+  existingAnalysisId: string | null;
+  lastAnalyzedAt: string | null;
+  isContract: boolean;
+  existingContractAnalysisId: string | null;
+  contractRiskCategory: string | null;
+  relationshipIndicators: string[];
+  firstObservedAt: string | null;
+  lastObservedAt: string | null;
+}
+
+export interface RelationshipEdge {
+  id: string;
+  source: string;
+  target: string;
+  txCount: number;
+  failedTxCount: number;
+  direction: 'outgoing' | 'incoming' | 'between_connected';
+  isReciprocal: boolean;
+  hopDistance: number;
+  volumeByAsset: RelationshipAssetVolume[];
+  firstInteractionAt: string | null;
+  lastInteractionAt: string | null;
+  contractInteractionCount: number;
+  sampleTxHashes: string[];
+  txTimestamps?: string[];
+}
+
+export interface SharedCounterpartyRecord {
+  id: string;
+  walletA: string;
+  walletB: string;
+  sharedCounterparty: string;
+  interactionCount: number;
+  walletAInteractions: {
+    total: number;
+    outgoingToCounterparty: number;
+    incomingFromCounterparty: number;
+    volumeByAsset: RelationshipAssetVolume[];
+  };
+  walletBInteractions: {
+    total: number;
+    outgoingToCounterparty: number;
+    incomingFromCounterparty: number;
+    volumeByAsset: RelationshipAssetVolume[];
+  };
+  incomingInteractions: number;
+  outgoingInteractions: number;
+  direction: string;
+  firstInteractionAt: string | null;
+  lastInteractionAt: string | null;
+  volumeByAsset: RelationshipAssetVolume[];
+  existingRiskCategory: RelationshipRiskDisplayCategory;
+  existingRiskScore: number | null;
+  existingAnalysisId: string | null;
+  walletARiskCategory: RelationshipRiskDisplayCategory;
+  walletBRiskCategory: RelationshipRiskDisplayCategory;
+  txHashes: string[];
+}
+
+export interface RepeatedRelationshipRecord {
+  pairKey: string;
+  walletA: string;
+  walletB: string;
+  transactionCount: number;
+  failedCount: number;
+  aToBCount: number;
+  bToACount: number;
+  isReciprocal: boolean;
+  reciprocalCount: number;
+  frequencyPerDay: number | null;
+  averageIntervalSeconds: number | null;
+  minIntervalSeconds: number | null;
+  maxIntervalSeconds: number | null;
+  frequencySpikeRatio: number | null;
+  shortPeriodBurstCount: number;
+  smallValueRepeatedCount: number;
+  volumeByAsset: RelationshipAssetVolume[];
+  indicatorFlags: string[];
+  firstInteractionAt: string | null;
+  lastInteractionAt: string | null;
+  evidenceSummary: string;
+  sampleTxHashes: string[];
+}
+
+export interface DetectedRelationshipPattern {
+  patternId: string;
+  patternType: string;
+  patternName: string;
+  severity: 'Low' | 'Medium' | 'High';
+  involvedWallets: string[];
+  relatedTxHashes: string[];
+  detectionReason: string;
+  supportingMetrics: Record<string, unknown>;
+  firstObservedAt: string | null;
+  lastObservedAt: string | null;
+  evidenceCoverage: {
+    confirmedTxCount: number;
+    timestampedTxCount: number;
+    missingTimestampCount: number;
+    coverageNote: string;
+  };
+  disclaimer: string;
+}
+
+export interface ConnectedWalletRiskIndicator {
+  walletAddress: string;
+  shortAddress: string;
+  role: 'root' | 'direct' | 'multi_hop';
+  hopDistance: number | null;
+  existingRiskScore: number | null;
+  existingRiskCategory: RelationshipRiskDisplayCategory;
+  analysisStatus: 'Analyzed' | 'Not Analyzed';
+  existingAnalysisId: string | null;
+  totalTransactions: number;
+  incomingTransactions: number;
+  outgoingTransactions: number;
+  connectedWalletCount: number;
+  sharedCounterpartyCount: number;
+  relationshipIndicators: string[];
+  isContract: boolean;
+  existingContractAnalysisId: string | null;
+  lastAnalyzedAt: string | null;
+}
+
+export interface RelationshipEvidenceStatement {
+  statement: string;
+  category: string;
+  involvedWallets: string[];
+  supportingMetrics: Record<string, unknown>;
+  evidenceRefs: string[];
+}
+
+export interface RelationshipNetworkSummary {
+  narrativeSummary: string;
+  evidenceStatements: RelationshipEvidenceStatement[];
+  insufficientDataNotices: string[];
+  insufficientData: boolean;
+  disclaimer: string;
+}
+
+export interface RelationshipDataCoverage {
+  provider: string;
+  partialHistory: boolean;
+  insufficientData: boolean;
+  reasons: string[];
+  walletsQueriedCount: number;
+  queriedWallets: string[];
+  failedWalletFetches: { address: string; reason: string }[];
+  frontierWalletsSkipped: number;
+  totalRetrievedUniqueTransactions: number;
+  confirmedTransactionsCount: number;
+  failedTransactionsCount: number;
+  duplicatesSkipped: number;
+  missingTimestampCount: number;
+  tokenStatus: string;
+}
+
+export interface WalletRelationshipAnalysisRequest {
+  walletAddress: string;
+  blockchain: BlockchainNetworkId;
+  depth: number;
+  thresholds?: Partial<RelationshipThresholds>;
+  forceRefresh?: boolean;
+}
+
+export interface WalletRelationshipAnalysisResult {
+  success?: boolean;
+  analysisId: string;
+  rootWallet: string;
+  rootWalletAddress: string;
+  blockchain: BlockchainNetworkId;
+  nativeSymbol: string;
+  analysisDepth: number;
+  thresholds: RelationshipThresholds;
+  overviewMetrics: RelationshipOverviewMetrics;
+  connectedWallets: RelationshipNode[];
+  relationshipEdges: RelationshipEdge[];
+  sharedCounterparties: SharedCounterpartyRecord[];
+  repeatedRelationships: RepeatedRelationshipRecord[];
+  detectedPatterns: DetectedRelationshipPattern[];
+  riskIndicators: ConnectedWalletRiskIndicator[];
+  networkSummary: RelationshipNetworkSummary;
+  dataCoverage: RelationshipDataCoverage;
+  providerMetadata?: {
+    provider?: string;
+    rateLimited?: boolean;
+    retriesPerformed?: number;
+    maxWalletsQueried?: number;
+  };
+  generatedAt: string;
+  updatedAt?: string;
+}
+
+export interface RelationshipHistoryItem {
+  analysisId: string;
+  rootWalletAddress: string;
+  blockchain: BlockchainNetworkId;
+  analysisDepth: number;
+  overviewMetrics: RelationshipOverviewMetrics;
+  partialHistory: boolean;
+  insufficientData: boolean;
+  generatedAt: string;
 }

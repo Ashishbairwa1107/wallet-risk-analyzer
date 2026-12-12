@@ -10,6 +10,7 @@ const NOTIFICATION_TYPES = [
   'contract_findings_changed',
   'contract_report_generated',
   'xai_explanation_generated',
+  'relationship_alert',
 ];
 
 const notificationSchema = new mongoose.Schema(
@@ -73,6 +74,11 @@ const notificationSchema = new mongoose.Schema(
       ref: 'Report',
       default: undefined,
     },
+    relationshipAnalysisId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'WalletRelationshipAnalysis',
+      default: undefined,
+    },
     metadata: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
@@ -112,6 +118,9 @@ notificationSchema.methods.toClientJSON = function toClientJSON() {
     contractAddress: this.contractAddress || undefined,
     contractAnalysisId: this.contractAnalysisId ? this.contractAnalysisId.toString() : undefined,
     reportId: this.reportId ? this.reportId.toString() : undefined,
+    relationshipAnalysisId: this.relationshipAnalysisId
+      ? this.relationshipAnalysisId.toString()
+      : undefined,
     metadata: this.metadata || {},
     isRead: Boolean(this.isRead),
     createdAt: this.createdAt instanceof Date ? this.createdAt.toISOString() : this.createdAt,

@@ -367,6 +367,62 @@ async function notifyXaiExplanationGenerated({ userId, explanation }) {
   });
 }
 
+/**
+ * Create a `relationship_alert` notification only when actual configured alert conditions are met
+ * (connected High/Critical risk wallet observed or High-severity interaction pattern detected).
+ * Deduplicated per user and relationship analysis ID.
+ */
+async function notifyRelationshipAlerts({ userId, analysis }) {
+  if (!userId || !analysis || !analysis._id) {
+    return null;
+  }
+
+  const metrics = analysis.overviewMetrics || {};
+  const highRiskConnected = Number(metrics.highRiskConnectedWallets || 0);
+  const highPatterns = Array.isArray(analysis.detectedPatterns)
+    ? analysis.detectedPatterns.filter((p) => p && p.severity === 'High')
+    : [];
+
+  if (highRiskConnected === 0 && highPatterns.length === 0) {
+    return null;
+  }
+
+  const prefs = await getUserNotificationPreferences(userId);
+  if (!prefs.highRisk) {
+    return null;
+  }
+
+  const idStr = analysis._id.toString();
+  const rootAddr = analysis.rootWalletAddress;
+  const shortAddr = shortenAddress(rootAddr);
+  const parts = [];
+  if (highRiskConnected > 0) {
+    parts.push(`${highRiskConnected} high/critical-risk connected wallet(s)`);
+  }
+  if (highPatterns.length > 0) {
+    parts.push(`${highPatterns.length} high-severity interaction pattern(s)`);
+  }
+
+  return createNotificationSafe({
+    userId,
+    type: 'relationship_alert',
+    title: 'Suspicious Wallet Relationship Alert',
+    message: `Relationship scan for ${shortAddr} detected ${parts.join(' and ')}. Review evidence before drawing conclusions.`,
+    walletAddress: rootAddr,
+    blockchain: analysis.blockchain,
+    relationshipAnalysisId: analysis._id,
+    dedupKey: `${userId.toString()}:relationship_alert:${idStr}`,
+    metadata: {
+      walletAddress: rootAddr,
+      blockchain: analysis.blockchain,
+      highRiskConnectedWallets: highRiskConnected,
+      highSeverityPatterns: highPatterns.length,
+      relationshipAnalysisId: idStr,
+      link: `/suspicious-wallets/${idStr}`,
+    },
+  });
+}
+
 module.exports = {
   normalizePreferences,
   getUserNotificationPreferences,
@@ -376,4 +432,5 @@ module.exports = {
   notifyReportGenerated,
   handleContractAnalysisNotifications,
   notifyXaiExplanationGenerated,
+  notifyRelationshipAlerts,
 };

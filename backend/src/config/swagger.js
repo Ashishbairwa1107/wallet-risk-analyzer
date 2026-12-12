@@ -759,6 +759,86 @@ const options = {
           },
         },
       },
+      '/api/wallet-relationships/analyze': {
+        post: {
+          tags: ['Suspicious Wallet Relationship Detection'],
+          summary: 'Analyze multi-hop wallet relationships, shared counterparties, and interaction patterns',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['walletAddress'],
+                  properties: {
+                    walletAddress: { type: 'string' },
+                    blockchain: { type: 'string', enum: ['ethereum', 'polygon', 'arbitrum', 'bsc'], default: 'ethereum' },
+                    depth: { type: 'integer', minimum: 1, maximum: 3, default: 2 },
+                    thresholds: { type: 'object' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: { description: 'Relationship graph, shared counterparties, repeated relationships, patterns, and summary' },
+            400: { description: 'Validation error' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/wallet-relationships/history': {
+        get: {
+          tags: ['Suspicious Wallet Relationship Detection'],
+          summary: 'List saved wallet relationship analyses for the authenticated user',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Paginated relationship analysis history' } },
+        },
+      },
+      '/api/wallet-relationships/{id}': {
+        get: {
+          tags: ['Suspicious Wallet Relationship Detection'],
+          summary: 'Retrieve a saved wallet relationship analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Full relationship analysis' } },
+        },
+        delete: {
+          tags: ['Suspicious Wallet Relationship Detection'],
+          summary: 'Delete a saved wallet relationship analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Deleted successfully' } },
+        },
+      },
+      '/api/wallet-relationships/{id}/graph': {
+        get: {
+          tags: ['Suspicious Wallet Relationship Detection'],
+          summary: 'Get graph nodes and edges for a relationship analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Graph nodes and edges' } },
+        },
+      },
+      '/api/wallet-relationships/{id}/counterparties': {
+        get: {
+          tags: ['Suspicious Wallet Relationship Detection'],
+          summary: 'Get paginated shared counterparties for a relationship analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Shared counterparties' } },
+        },
+      },
+      '/api/wallet-relationships/{id}/patterns': {
+        get: {
+          tags: ['Suspicious Wallet Relationship Detection'],
+          summary: 'Get paginated detected interaction patterns for a relationship analysis (owner only)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'Detected interaction patterns' } },
+        },
+      },
     },
   },
   apis: [],

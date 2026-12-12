@@ -7,6 +7,7 @@ import { AnalyzeWalletPage } from '@/pages/AnalyzeWallet/AnalyzeWalletPage';
 import { WalletResultPage } from '@/pages/WalletResult/WalletResultPage';
 import { WalletIntelligenceProfilePage } from '@/pages/WalletIntelligenceProfile/WalletIntelligenceProfilePage';
 import { FundFlowTracingPage } from '@/pages/FundFlow/FundFlowTracingPage';
+import { SuspiciousWalletsPage } from '@/pages/SuspiciousWallets/SuspiciousWalletsPage';
 import { HistoryPage } from '@/pages/History/HistoryPage';
 import { ComparePage } from '@/pages/Compare/ComparePage';
 import { ReportsPage } from '@/pages/Reports/ReportsPage';
@@ -97,6 +98,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <FundFlowTracingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/suspicious-wallets"
+        element={
+          <ProtectedRoute>
+            <SuspiciousWalletsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/suspicious-wallets/:analysisId"
+        element={
+          <ProtectedRoute>
+            <SuspiciousWalletsPage />
           </ProtectedRoute>
         }
       />

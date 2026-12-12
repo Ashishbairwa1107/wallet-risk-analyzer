@@ -68,6 +68,13 @@ export const NOTIFICATION_CATEGORY_META: Record<
     iconWrapperClass: 'border-violet-500/30 bg-violet-500/15 text-violet-500',
     badgeClass: 'border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-300',
   },
+  relationship_alert: {
+    label: 'Relationship Alert',
+    shortLabel: 'Relationship',
+    icon: ShieldAlert,
+    iconWrapperClass: 'border-orange-500/30 bg-orange-500/15 text-orange-500',
+    badgeClass: 'border-orange-500/30 bg-orange-500/10 text-orange-600 dark:text-orange-300',
+  },
 };
 
 export function formatRelativeTime(isoString: string): string {
