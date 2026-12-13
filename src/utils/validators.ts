@@ -47,6 +47,33 @@ export interface ValidationResult {
 }
 
 const EVM_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
+const EVM_TX_HASH_REGEX = /^0x[a-fA-F0-9]{64}$/;
+
+export function validateTransactionHash(
+  txHash: string,
+  chain: BlockchainNetworkId = 'ethereum'
+): ValidationResult {
+  const trimmed = txHash.trim();
+  if (!trimmed) {
+    return { valid: false, error: 'Please enter a transaction hash.' };
+  }
+  if (['ethereum', 'polygon', 'arbitrum', 'bsc'].includes(chain)) {
+    if (!trimmed.startsWith('0x')) {
+      return {
+        valid: false,
+        error: 'EVM transaction hashes must begin with "0x".',
+      };
+    }
+    if (!EVM_TX_HASH_REGEX.test(trimmed)) {
+      return {
+        valid: false,
+        error:
+          'Invalid transaction hash format. Expected 66 characters: "0x" followed by 64 hexadecimal characters.',
+      };
+    }
+  }
+  return { valid: true };
+}
 
 export function validateWalletAddress(
   address: string,

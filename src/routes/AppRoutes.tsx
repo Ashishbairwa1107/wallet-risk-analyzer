@@ -19,6 +19,9 @@ import { NotificationsPage } from '@/pages/Notifications/NotificationsPage';
 import { ModelEvaluationPage } from '@/pages/ModelEvaluation/ModelEvaluationPage';
 import { SmartContractAnalysisPage } from '@/pages/SmartContracts/SmartContractAnalysisPage';
 import { ExplainableAIPage } from '@/pages/ExplainableAI/ExplainableAIPage';
+import { InvestigationDashboard } from '@/pages/Investigations/InvestigationDashboard';
+import { CreateInvestigationPage } from '@/pages/Investigations/CreateInvestigationPage';
+import { InvestigationDetailsPage } from '@/pages/Investigations/InvestigationDetailsPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
 export function AppRoutes() {
@@ -34,6 +37,30 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/investigations"
+        element={
+          <ProtectedRoute>
+            <InvestigationDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/investigations/new"
+        element={
+          <ProtectedRoute>
+            <CreateInvestigationPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/investigations/:caseId"
+        element={
+          <ProtectedRoute>
+            <InvestigationDetailsPage />
           </ProtectedRoute>
         }
       />

@@ -4,6 +4,7 @@ import {
   Bell,
   Bookmark,
   Brain,
+  Briefcase,
   Cpu,
   FileCode2,
   FileText,
@@ -35,6 +36,7 @@ const NAV_GROUPS = [
     heading: 'Investigation',
     items: [
       { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+      { to: '/investigations', label: 'Investigation Cases', icon: Briefcase },
       { to: '/analyze', label: 'Analyze Wallet', icon: SearchCheck },
       { to: '/contracts', label: 'Smart Contracts', icon: FileCode2 },
       { to: '/intelligence-profile', label: 'Intelligence Profile', icon: UserCheck },

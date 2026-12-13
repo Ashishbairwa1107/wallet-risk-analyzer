@@ -442,9 +442,200 @@ async function fetchWalletTransactionsDetailed(walletAddress, chain = 'ethereum'
   };
 }
 
+/**
+ * Fetch normalized details for a single transaction hash from the configured live provider.
+ * Returns { available: false, reason } instead of throwing when the provider is unavailable
+ * or the transaction cannot be retrieved so callers can attach reference-only evidence.
+ */
+async function fetchTransactionByHash(txHash, chain = 'ethereum') {
+  const normalizedHash = typeof txHash === 'string' ? txHash.trim().toLowerCase() : '';
+  if (!/^0x[a-f0-9]{64}$/.test(normalizedHash)) {
+    return { available: false, reason: 'Invalid transaction hash format.' };
+  }
+  if (!isLiveChainSupported(chain)) {
+    return {
+      available: false,
+      reason: `Live transaction lookup is not yet connected for ${chain}.`,
+    };
+  }
+
+  try {
+    if (env.ETHERSCAN_API_KEY) {
+      const txRes = await axios.get('https://api.etherscan.io/v2/api', {
+        params: {
+          chainid: 1,
+          module: 'proxy',
+          action: 'eth_getTransactionByHash',
+          txhash: normalizedHash,
+          apikey: env.ETHERSCAN_API_KEY,
+        },
+        timeout: 10000,
+      });
+
+      const tx = txRes?.data?.result;
+      if (!tx || typeof tx !== 'object' || !tx.hash) {
+        return { available: false, reason: 'Transaction not found via Etherscan.' };
+      }
+
+      let receipt = null;
+      try {
+        const recRes = await axios.get('https://api.etherscan.io/v2/api', {
+          params: {
+            chainid: 1,
+            module: 'proxy',
+            action: 'eth_getTransactionReceipt',
+            txhash: normalizedHash,
+            apikey: env.ETHERSCAN_API_KEY,
+          },
+          timeout: 10000,
+        });
+        if (recRes?.data?.result && typeof recRes.data.result === 'object') {
+          receipt = recRes.data.result;
+        }
+      } catch {
+        // Receipt lookup is optional; proceed with available tx fields
+      }
+
+      let timestamp = null;
+      if (tx.blockNumber) {
+        try {
+          const blkRes = await axios.get('https://api.etherscan.io/v2/api', {
+            params: {
+              chainid: 1,
+              module: 'proxy',
+              action: 'eth_getBlockByNumber',
+              tag: tx.blockNumber,
+              boolean: 'false',
+              apikey: env.ETHERSCAN_API_KEY,
+            },
+            timeout: 10000,
+          });
+          const hexTs = blkRes?.data?.result?.timestamp;
+          if (hexTs) {
+            const sec = Number.parseInt(hexTs, 16);
+            if (!Number.isNaN(sec) && sec > 0) {
+              timestamp = new Date(sec * 1000).toISOString();
+            }
+          }
+        } catch {
+          // Block timestamp optional
+        }
+      }
+
+      const blockNumber = tx.blockNumber ? Number.parseInt(tx.blockNumber, 16) : null;
+      const weiBig = tx.value ? Number(BigInt(tx.value)) : 0;
+      const value = Number.isFinite(weiBig) ? Number((weiBig / WEI_PER_ETH).toFixed(8)) : null;
+      const status =
+        receipt?.status === '0x0'
+          ? 'failed'
+          : receipt?.status === '0x1' || blockNumber
+            ? 'confirmed'
+            : 'unavailable';
+
+      return {
+        available: true,
+        provider: 'etherscan',
+        transaction: {
+          transactionHash: normalizedHash,
+          fromAddress: tx.from ? tx.from.toLowerCase() : null,
+          toAddress: tx.to ? tx.to.toLowerCase() : null,
+          value,
+          assetSymbol: 'ETH',
+          timestamp,
+          status,
+          blockNumber: Number.isNaN(blockNumber) ? null : blockNumber,
+        },
+      };
+    }
+
+    if (env.ALCHEMY_API_KEY) {
+      const url = `https://eth-mainnet.g.alchemy.com/v2/${env.ALCHEMY_API_KEY}`;
+      const txRes = await axios.post(
+        url,
+        { id: 1, jsonrpc: '2.0', method: 'eth_getTransactionByHash', params: [normalizedHash] },
+        { timeout: 10000 }
+      );
+      const tx = txRes?.data?.result;
+      if (!tx || typeof tx !== 'object' || !tx.hash) {
+        return { available: false, reason: 'Transaction not found via Alchemy.' };
+      }
+
+      let receipt = null;
+      try {
+        const recRes = await axios.post(
+          url,
+          { id: 2, jsonrpc: '2.0', method: 'eth_getTransactionReceipt', params: [normalizedHash] },
+          { timeout: 10000 }
+        );
+        receipt = recRes?.data?.result || null;
+      } catch {
+        // optional
+      }
+
+      let timestamp = null;
+      if (tx.blockNumber) {
+        try {
+          const blkRes = await axios.post(
+            url,
+            {
+              id: 3,
+              jsonrpc: '2.0',
+              method: 'eth_getBlockByNumber',
+              params: [tx.blockNumber, false],
+            },
+            { timeout: 10000 }
+          );
+          const hexTs = blkRes?.data?.result?.timestamp;
+          if (hexTs) {
+            const sec = Number.parseInt(hexTs, 16);
+            if (!Number.isNaN(sec) && sec > 0) {
+              timestamp = new Date(sec * 1000).toISOString();
+            }
+          }
+        } catch {
+          // optional
+        }
+      }
+
+      const blockNumber = tx.blockNumber ? Number.parseInt(tx.blockNumber, 16) : null;
+      const weiBig = tx.value ? Number(BigInt(tx.value)) : 0;
+      const value = Number.isFinite(weiBig) ? Number((weiBig / WEI_PER_ETH).toFixed(8)) : null;
+      const status =
+        receipt?.status === '0x0'
+          ? 'failed'
+          : receipt?.status === '0x1' || blockNumber
+            ? 'confirmed'
+            : 'unavailable';
+
+      return {
+        available: true,
+        provider: 'alchemy',
+        transaction: {
+          transactionHash: normalizedHash,
+          fromAddress: tx.from ? tx.from.toLowerCase() : null,
+          toAddress: tx.to ? tx.to.toLowerCase() : null,
+          value,
+          assetSymbol: 'ETH',
+          timestamp,
+          status,
+          blockNumber: Number.isNaN(blockNumber) ? null : blockNumber,
+        },
+      };
+    }
+  } catch (err) {
+    return {
+      available: false,
+      reason: `Blockchain provider lookup unavailable: ${err.message}`,
+    };
+  }
+
+  return { available: false, reason: 'No live blockchain provider configured.' };
+}
+
 module.exports = {
   fetchWalletTransactions,
   fetchWalletTransactionsDetailed,
+  fetchTransactionByHash,
   normalizeEtherscanTx,
   normalizeEtherscanTokenTx,
   normalizeAlchemyTransfer,
