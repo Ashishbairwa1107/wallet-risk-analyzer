@@ -22,6 +22,7 @@ import { BlockchainSelector } from '@/components/wallet/BlockchainSelector';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Skeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { SuspiciousWalletGraph } from '@/components/suspiciousWallets/SuspiciousWalletGraph';
@@ -276,6 +277,14 @@ export function SuspiciousWalletsPage() {
       subtitle="Network-level graph intelligence, shared counterparties, repeated interactions, and evidence-based behavioral patterns"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={Network}
+          badge="Relationship Intelligence"
+          title="Suspicious Wallet Relationship Detection"
+          description="Map multi-hop counterparty networks, detect shared third-party hubs, and surface repeated interaction bursts."
+          accent="pink"
+        />
+
         {/* Live API / Auth Requirement Notice */}
         {(useDemoMode || !apiConfigured || !isAuthenticated) && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
@@ -321,10 +330,7 @@ export function SuspiciousWalletsPage() {
         )}
 
         {/* Wallet Search & Analysis Controls */}
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]"
-        >
+        <form onSubmit={handleSubmit} className="wra-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449]">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
@@ -631,21 +637,21 @@ export function SuspiciousWalletsPage() {
                 value={result.overviewMetrics.totalWalletsAnalyzed}
                 subtitle={`Out of ${result.connectedWallets.length} nodes`}
                 icon={UserCheck}
-                accent="sky"
+                accent="blue"
               />
               <StatCard
                 title="Connected Wallets"
                 value={result.overviewMetrics.connectedWallets}
                 subtitle={`${result.analysisDepth}-hop subgraph`}
                 icon={Network}
-                accent="teal"
+                accent="pink"
               />
               <StatCard
                 title="Shared Counterparties"
                 value={result.overviewMetrics.sharedCounterparties}
                 subtitle={`${result.sharedCounterparties.length} wallet pairs`}
                 icon={Users}
-                accent="sky"
+                accent="cyan"
               />
               <StatCard
                 title="Repeated Relationships"
@@ -666,7 +672,7 @@ export function SuspiciousWalletsPage() {
                 value={result.overviewMetrics.detectedRelationshipPatterns}
                 subtitle="Deterministic rules"
                 icon={Activity}
-                accent="emerald"
+                accent="purple"
               />
             </div>
 

@@ -243,7 +243,7 @@ export function InvestigationDetailsPage() {
         ) : (
           <>
             {/* Navigation Tabs */}
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 dark:border-[#263449] dark:bg-[#172033]">
+            <div className="wra-card overflow-x-auto p-1.5">
               <nav className="flex min-w-max items-center gap-1" aria-label="Case workspace tabs">
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
@@ -253,16 +253,22 @@ export function InvestigationDetailsPage() {
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                         active
-                          ? 'bg-[#38BDF8]/15 text-[#0284C7] dark:text-[#38BDF8]'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-[#94A3B8] dark:hover:bg-[#111827] dark:hover:text-[#F8FAFC]'
+                          ? 'bg-gradient-to-r from-pink-600 to-rose-500 text-white shadow-sm'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-[#0D1526] dark:hover:text-white'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
                       <span>{tab.label}</span>
                       {typeof tab.count === 'number' && (
-                        <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-[#111827] dark:text-[#94A3B8]">
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-600 dark:bg-[#0D1526] dark:text-slate-400'
+                          }`}
+                        >
                           {tab.count}
                         </span>
                       )}

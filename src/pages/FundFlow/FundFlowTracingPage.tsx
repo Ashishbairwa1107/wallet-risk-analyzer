@@ -27,6 +27,7 @@ import {
 } from '@/components/fundFlow/FundFlowAnalysisSections';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Skeleton } from '@/components/common/Skeleton';
 import { useSettings } from '@/context/SettingsContext';
 import { isApiConfigured } from '@/services/api';
@@ -354,6 +355,14 @@ export function FundFlowTracingPage() {
       subtitle="Interactive multi-hop transaction investigator, flow analysis, timeline, and unusual movement detection"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={GitBranch}
+          badge="Fund Flow Tracing"
+          title="Multi-Hop On-Chain Fund Flow Investigator"
+          description="Trace incoming, outgoing, and source-to-destination transaction paths across multi-hop blockchain graphs."
+          accent="orange"
+        />
+
         {/* Live API / Demo Mode Warning Banner */}
         {(useDemoMode || !apiConfigured) && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
@@ -384,10 +393,7 @@ export function FundFlowTracingPage() {
         )}
 
         {/* 1. Investigation Input & Filter Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]"
-        >
+        <form onSubmit={handleSubmit} className="wra-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449]">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
@@ -700,61 +706,61 @@ export function FundFlowTracingPage() {
           >
             {/* 2. Investigation Summary Cards */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-                <p className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
+              <div className="rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50/80 via-white to-white p-4 shadow-card dark:border-orange-500/25 dark:from-orange-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+                <p className="text-xs font-semibold text-orange-700 dark:text-orange-300">
                   Traced Wallets &amp; Edges
                 </p>
-                <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+                <p className="mt-1.5 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-white">
                   {traceResult.nodes.length}{' '}
-                  <span className="text-sm font-normal text-slate-500">
+                  <span className="text-sm font-medium text-slate-500">
                     nodes / {traceResult.edges.length} edges
                   </span>
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                   Max Depth: {traceResult.filters.maxHops} hop(s)
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+              <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/80 via-white to-white p-4 shadow-card dark:border-blue-500/25 dark:from-blue-950/30 dark:via-[#131E34] dark:to-[#131E34]">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
+                  <p className="text-xs font-semibold text-blue-700 dark:text-sky-300">
                     Connected Paths
                   </p>
-                  <GitBranch className="h-4 w-4 text-[#38BDF8]" />
+                  <GitBranch className="h-4 w-4 text-blue-600 dark:text-sky-400" />
                 </div>
-                <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+                <p className="mt-1.5 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-white">
                   {traceResult.paths.length}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                   {traceResult.destinationWallet
                     ? `Target: ${shortenAddress(traceResult.destinationWallet)}`
                     : 'All reachable paths'}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+              <div className="rounded-2xl border border-red-200/80 bg-gradient-to-br from-red-50/80 via-white to-white p-4 shadow-card dark:border-red-500/25 dark:from-red-950/30 dark:via-[#131E34] dark:to-[#131E34]">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
+                  <p className="text-xs font-semibold text-red-700 dark:text-red-300">
                     Unusual Patterns
                   </p>
-                  <ShieldAlert className="h-4 w-4 text-amber-500" />
+                  <ShieldAlert className="h-4 w-4 text-red-500" />
                 </div>
-                <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+                <p className="mt-1.5 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-white">
                   {traceResult.unusualMovements.findings.length}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                   Rule-based indicators
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-                <p className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
+              <div className="rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-cyan-50/80 via-white to-white p-4 shadow-card dark:border-cyan-500/25 dark:from-cyan-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+                <p className="text-xs font-semibold text-cyan-700 dark:text-cyan-300">
                   Data Coverage &amp; Source
                 </p>
-                <p className="mt-1 text-lg font-bold capitalize text-slate-900 dark:text-[#F8FAFC]">
+                <p className="mt-1.5 text-lg font-extrabold capitalize text-slate-900 dark:text-white">
                   {traceResult.dataCoverage.provider}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                   {traceResult.dataCoverage.partialHistory
                     ? `Partial (${traceResult.dataCoverage.walletsQueriedCount} wallet(s) queried)`
                     : `Complete window (${traceResult.dataCoverage.confirmedTransactionsCount} confirmed txs)`}

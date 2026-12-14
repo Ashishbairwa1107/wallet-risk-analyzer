@@ -6,6 +6,7 @@ import { InvestigationStats } from '@/components/investigations/InvestigationSta
 import { InvestigationTable } from '@/components/investigations/InvestigationTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Pagination } from '@/components/common/Pagination';
 import { Skeleton, TableSkeleton } from '@/components/common/Skeleton';
 import { useSettings } from '@/context/SettingsContext';
@@ -124,44 +125,38 @@ export function InvestigationDashboard() {
       subtitle="Manage blockchain investigation workspaces, linked wallets, evidence, and PDF reports"
     >
       <div className="space-y-6">
-        {/* Header Bar */}
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033] sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
-              Centralized Case Management
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-[#94A3B8]">
-              Organize suspicious wallets, transaction references, fund-flow traces, relationship findings, and notes in MongoDB.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {useDemoMode && (
+        <ModuleHeader
+          icon={Briefcase}
+          badge="Case Management"
+          title="Centralized Blockchain Investigation Workspaces"
+          description="Organize suspicious wallets, transaction references, fund-flow traces, relationship findings, and notes in MongoDB."
+          accent="pink"
+          actions={
+            <>
+              {useDemoMode && (
+                <button
+                  type="button"
+                  onClick={() => setUseDemoMode(false)}
+                  className="rounded-xl border border-amber-500/40 bg-amber-500/12 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
+                >
+                  Switch to API Mode
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setUseDemoMode(false)}
-                className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
+                onClick={() => void loadCases()}
+                className="wra-btn-secondary"
               >
-                Switch to API Mode
+                <RefreshCw className="h-3.5 w-3.5" />
+                Refresh
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void loadCases()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-[#1e293b]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
-            </button>
-            <Link
-              to="/investigations/new"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
-            >
-              <Plus className="h-4 w-4" />
-              Create New Case
-            </Link>
-          </div>
-        </div>
+              <Link to="/investigations/new" className="wra-btn-primary">
+                <Plus className="h-4 w-4" />
+                Create New Case
+              </Link>
+            </>
+          }
+        />
 
         {/* Overview Stats Cards */}
         {loading && items.length === 0 ? (

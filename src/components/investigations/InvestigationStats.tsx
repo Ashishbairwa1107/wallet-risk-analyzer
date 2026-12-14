@@ -21,21 +21,21 @@ export function InvestigationStats({ stats }: InvestigationStatsProps) {
         value={stats.totalCases}
         subtitle="Active & archived records"
         icon={Briefcase}
-        accent="sky"
+        accent="pink"
       />
       <StatCard
         title="Open Cases"
         value={stats.openCases}
         subtitle="Awaiting triage"
         icon={FolderOpen}
-        accent="sky"
+        accent="blue"
       />
       <StatCard
         title="In Progress"
         value={stats.inProgressCases}
         subtitle="Active investigations"
         icon={Clock}
-        accent="teal"
+        accent="cyan"
       />
       <StatCard
         title="Under Review"
@@ -49,7 +49,7 @@ export function InvestigationStats({ stats }: InvestigationStatsProps) {
         value={stats.closedCases}
         subtitle="Completed cases"
         icon={CheckCircle2}
-        accent="emerald"
+        accent="green"
       />
       <StatCard
         title="High-Priority"

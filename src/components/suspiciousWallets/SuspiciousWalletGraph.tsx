@@ -278,11 +278,15 @@ export function SuspiciousWalletGraph({
             label: 'data(label)',
             color: labelColor,
             'font-size': '10px',
+            'font-weight': 'bold',
             'font-family': 'Inter, sans-serif',
             'text-valign': 'bottom',
-            'text-margin-y': 6,
+            'text-margin-y': 7,
             'text-wrap': 'ellipsis',
             'text-max-width': '140px',
+            'text-background-color': isDark ? '#070D19' : '#F8FAFC',
+            'text-background-opacity': 0.85,
+            'text-background-padding': '2px',
             width: 'data(sizePx)',
             height: 'data(sizePx)',
             'background-color': 'data(nodeColor)',
@@ -294,7 +298,7 @@ export function SuspiciousWalletGraph({
           selector: 'node[role="root"]',
           style: {
             'border-width': 4.5,
-            'border-color': '#38BDF8',
+            'border-color': '#EC4899',
             'font-weight': 'bold',
             'font-size': '11px',
           },
@@ -489,12 +493,14 @@ export function SuspiciousWalletGraph({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449] lg:flex-row lg:items-center">
+    <div className="wra-card p-5">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47] lg:flex-row lg:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <Network className="h-4 w-4 text-[#38BDF8]" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-pink-500/12 text-pink-600 dark:bg-pink-500/15 dark:text-pink-400">
+              <Network className="h-4 w-4" />
+            </span>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Interactive Wallet Relationship Network
             </h2>
           </div>
@@ -739,7 +745,7 @@ export function SuspiciousWalletGraph({
       <div className="mt-3">
         <div
           ref={containerRef}
-          className="h-[460px] w-full rounded-xl border border-slate-200 bg-slate-50 dark:border-[#263449] dark:bg-[#0B1120]"
+          className="h-[460px] w-full rounded-2xl border border-slate-200/90 bg-slate-50/90 dark:border-[#1E2D47] dark:bg-[#070D19]"
         />
       </div>
 

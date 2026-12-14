@@ -1,10 +1,10 @@
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Legend,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,45 +18,68 @@ interface ActivityTrendChartProps {
 
 export function ActivityTrendChart({ data }: ActivityTrendChartProps) {
   const { theme } = useTheme();
-  const gridColor = theme === 'dark' ? '#263449' : '#e2e8f0';
-  const tickColor = theme === 'dark' ? '#94A3B8' : '#64748b';
+  const isDark = theme === 'dark';
+  const gridColor = isDark ? '#1E2D47' : '#E2E8F0';
+  const tickColor = isDark ? '#94A3B8' : '#64748B';
 
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+          <defs>
+            <linearGradient id="dashAnalysesGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.32} />
+              <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="dashFlagsGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="#F59E0B" stopOpacity={0} />
+            </linearGradient>
+          </defs>
           <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-          <XAxis dataKey="date" tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="date"
+            tick={{ fill: tickColor, fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            tick={{ fill: tickColor, fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+          />
           <Tooltip
             contentStyle={{
-              backgroundColor: theme === 'dark' ? '#111827' : '#ffffff',
+              backgroundColor: isDark ? '#0D1526' : '#FFFFFF',
               borderColor: gridColor,
-              borderRadius: '0.5rem',
+              borderRadius: '0.75rem',
               fontSize: '12px',
-              color: theme === 'dark' ? '#F8FAFC' : '#0f172a',
+              boxShadow: '0 10px 25px -5px rgb(15 23 42 / 0.18)',
+              color: isDark ? '#F8FAFC' : '#0F172A',
             }}
           />
-          <Legend wrapperStyle={{ fontSize: '12px' }} />
-          <Line
+          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '6px' }} />
+          <Area
             type="monotone"
             dataKey="totalAnalyses"
             name="Total Analyses"
-            stroke="#38BDF8"
+            stroke="#3B82F6"
             strokeWidth={2.5}
-            dot={{ r: 3, fill: '#38BDF8' }}
-            activeDot={{ r: 5 }}
+            fill="url(#dashAnalysesGrad)"
+            dot={{ r: 3, fill: '#3B82F6', strokeWidth: 0 }}
+            activeDot={{ r: 5, stroke: '#FFFFFF', strokeWidth: 2 }}
           />
-          <Line
+          <Area
             type="monotone"
             dataKey="flaggedIndicators"
             name="Elevated Risk Flags"
             stroke="#F59E0B"
             strokeWidth={2.5}
-            dot={{ r: 3, fill: '#F59E0B' }}
-            activeDot={{ r: 5 }}
+            fill="url(#dashFlagsGrad)"
+            dot={{ r: 3, fill: '#F59E0B', strokeWidth: 0 }}
+            activeDot={{ r: 5, stroke: '#FFFFFF', strokeWidth: 2 }}
           />
-        </LineChart>
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );
@@ -68,31 +91,49 @@ interface VolumeBarChartProps {
 
 export function VolumeBarChart({ data }: VolumeBarChartProps) {
   const { theme } = useTheme();
-  const gridColor = theme === 'dark' ? '#263449' : '#e2e8f0';
-  const tickColor = theme === 'dark' ? '#94A3B8' : '#64748b';
+  const isDark = theme === 'dark';
+  const gridColor = isDark ? '#1E2D47' : '#E2E8F0';
+  const tickColor = isDark ? '#94A3B8' : '#64748B';
 
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+        <BarChart data={data} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+          <defs>
+            <linearGradient id="dashVolBarGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#06B6D4" stopOpacity={0.95} />
+              <stop offset="100%" stopColor="#0891B2" stopOpacity={0.75} />
+            </linearGradient>
+          </defs>
           <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-          <XAxis dataKey="day" tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
+          <XAxis
+            dataKey="day"
+            tick={{ fill: tickColor, fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            tick={{ fill: tickColor, fontSize: 11 }}
+            axisLine={false}
+            tickLine={false}
+          />
           <Tooltip
+            cursor={{ fill: isDark ? 'rgba(56, 189, 248, 0.08)' : 'rgba(59, 130, 246, 0.06)' }}
             contentStyle={{
-              backgroundColor: theme === 'dark' ? '#111827' : '#ffffff',
+              backgroundColor: isDark ? '#0D1526' : '#FFFFFF',
               borderColor: gridColor,
-              borderRadius: '0.5rem',
+              borderRadius: '0.75rem',
               fontSize: '12px',
-              color: theme === 'dark' ? '#F8FAFC' : '#0f172a',
+              boxShadow: '0 10px 25px -5px rgb(15 23 42 / 0.18)',
+              color: isDark ? '#F8FAFC' : '#0F172A',
             }}
           />
-          <Legend wrapperStyle={{ fontSize: '12px' }} />
+          <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '6px' }} />
           <Bar
             dataKey="volumeEth"
             name="Volume (ETH)"
-            fill="#14B8A6"
-            radius={[4, 4, 0, 0]}
+            fill="url(#dashVolBarGrad)"
+            radius={[6, 6, 0, 0]}
             maxBarSize={36}
           />
         </BarChart>

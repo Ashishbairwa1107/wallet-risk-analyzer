@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Calendar, Eye, Plus, Search, Trash2, UserCheck } from 'lucide-react';
+import { Calendar, Eye, History, Plus, Search, Trash2, UserCheck } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { RiskBadge } from '@/components/common/RiskBadge';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Pagination } from '@/components/common/Pagination';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -96,12 +97,20 @@ export function HistoryPage() {
       subtitle="Review, filter, and manage previously evaluated blockchain wallet addresses"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={History}
+          badge="Analysis History"
+          title="Evaluated Wallet Records & Audit Trail"
+          description="Review, filter by date or risk tier, and reopen previously evaluated blockchain wallet assessments."
+          accent="blue"
+        />
+
         {useDemoMode && (
           <DemoBanner text="DEMO DATA — History records shown below are stored locally / illustrative until backend persistence is connected." />
         )}
 
         {/* Filters */}
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033] md:grid-cols-12">
+        <div className="wra-card grid grid-cols-1 gap-3 p-4 md:grid-cols-12">
           <div className="relative md:col-span-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -202,27 +211,24 @@ export function HistoryPage() {
             }
           />
         ) : (
-          <div className="rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]">
+          <div className="wra-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]">
+                <thead className="wra-table-head">
                   <tr>
-                    <th className="px-4 py-3">Wallet Address</th>
-                    <th className="px-4 py-3">Blockchain</th>
-                    <th className="px-4 py-3">Risk Score</th>
-                    <th className="px-4 py-3">Risk Category</th>
-                    <th className="px-4 py-3">Date Analyzed</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3.5">Wallet Address</th>
+                    <th className="px-4 py-3.5">Blockchain</th>
+                    <th className="px-4 py-3.5">Risk Score</th>
+                    <th className="px-4 py-3.5">Risk Category</th>
+                    <th className="px-4 py-3.5">Date Analyzed</th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-[#263449]">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-[#1E2D47]">
                   {paginated.map((row) => {
                     const net = getNetworkMeta(row.chain);
                     return (
-                      <tr
-                        key={row.analysisId}
-                        className="transition-colors hover:bg-slate-50 dark:hover:bg-[#111827]/50"
-                      >
+                      <tr key={row.analysisId} className="wra-table-row">
                         <td className="px-4 py-3 font-mono font-medium text-slate-900 dark:text-[#F8FAFC]">
                           <div className="flex items-center gap-1.5">
                             <span>{shortenAddress(row.walletAddress, 10, 8)}</span>

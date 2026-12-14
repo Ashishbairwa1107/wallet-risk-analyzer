@@ -34,15 +34,17 @@ function ChartEmptyState({ message }: { message: string }) {
 
 function useChartColors() {
   const { theme } = useTheme();
+  const isDark = theme === 'dark';
   return {
-    gridColor: theme === 'dark' ? '#263449' : '#e2e8f0',
-    tickColor: theme === 'dark' ? '#94A3B8' : '#64748b',
+    gridColor: isDark ? '#1E2D47' : '#E2E8F0',
+    tickColor: isDark ? '#94A3B8' : '#64748B',
     tooltipStyle: {
-      backgroundColor: theme === 'dark' ? '#0B1120' : '#ffffff',
-      borderColor: theme === 'dark' ? '#263449' : '#e2e8f0',
-      borderRadius: '0.5rem',
+      backgroundColor: isDark ? '#0D1526' : '#FFFFFF',
+      borderColor: isDark ? '#1E2D47' : '#E2E8F0',
+      borderRadius: '0.75rem',
       fontSize: '12px',
-      color: theme === 'dark' ? '#F8FAFC' : '#0f172a',
+      boxShadow: '0 10px 25px -5px rgb(15 23 42 / 0.18)',
+      color: isDark ? '#F8FAFC' : '#0F172A',
     },
   };
 }
@@ -275,25 +277,25 @@ export function IncomingVsOutgoingComparison({
   const total = activeSeries.reduce((acc, s) => acc + s.value, 0);
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449]">
+    <div className="wra-card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47]">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Incoming vs Outgoing Analysis
           </h2>
-          <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Directional comparison across confirmed native {flow.unit} transfers
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs dark:border-[#263449] dark:bg-[#111827]">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs dark:border-[#263654] dark:bg-[#0D1526]">
           <button
             type="button"
             onClick={() => setMode('count')}
-            className={`rounded-md px-3 py-1 font-medium transition ${
+            className={`rounded-lg px-3 py-1 font-semibold transition ${
               mode === 'count'
-                ? 'bg-white text-slate-900 shadow-sm dark:bg-[#172033] dark:text-[#38BDF8]'
-                : 'text-slate-600 dark:text-[#94A3B8]'
+                ? 'bg-white text-blue-600 shadow-sm dark:bg-[#131E34] dark:text-sky-400'
+                : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Transaction Count
@@ -301,10 +303,10 @@ export function IncomingVsOutgoingComparison({
           <button
             type="button"
             onClick={() => setMode('volume')}
-            className={`rounded-md px-3 py-1 font-medium transition ${
+            className={`rounded-lg px-3 py-1 font-semibold transition ${
               mode === 'volume'
-                ? 'bg-white text-slate-900 shadow-sm dark:bg-[#172033] dark:text-[#14B8A6]'
-                : 'text-slate-600 dark:text-[#94A3B8]'
+                ? 'bg-white text-cyan-600 shadow-sm dark:bg-[#131E34] dark:text-cyan-400'
+                : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Transaction Volume ({flow.unit})

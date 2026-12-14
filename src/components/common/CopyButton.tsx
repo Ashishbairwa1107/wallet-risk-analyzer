@@ -37,10 +37,10 @@ export function CopyButton({
       onClick={handleCopy}
       aria-label={label}
       title={label}
-      className={`inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 transition hover:border-slate-300 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8] dark:hover:border-slate-600 dark:hover:text-[#F8FAFC] ${className}`}
+      className={`inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:border-[#263654] dark:bg-[#0D1526] dark:text-slate-400 dark:hover:border-sky-500/40 dark:hover:text-sky-300 ${className}`}
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5 text-[#22C55E]" />
+        <Check className="h-3.5 w-3.5 text-emerald-500" />
       ) : (
         <Copy className="h-3.5 w-3.5" />
       )}

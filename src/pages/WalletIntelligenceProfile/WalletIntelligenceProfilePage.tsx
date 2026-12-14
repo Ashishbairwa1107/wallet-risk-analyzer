@@ -45,6 +45,7 @@ import { CopyButton } from '@/components/common/CopyButton';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Pagination } from '@/components/common/Pagination';
 import { Skeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
@@ -329,15 +330,20 @@ export function WalletIntelligenceProfilePage() {
       subtitle="Data-driven behavioral profile, counterparty breakdown, flow patterns, and rule-based activity classification"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={UserCheck}
+          badge="Wallet Intelligence Profile"
+          title="Longitudinal Behavioral & Counterparty Profile"
+          description="Inspect activity frequency, directional volume flows, value tier distributions, and top counterparty interactions."
+          accent="cyan"
+        />
+
         {(useDemoMode || profile?.dataSource === 'demo') && (
           <DemoBanner text="DEMO DATA — Intelligence profile metrics are computed dynamically from illustrative sample transactions until connected to a live backend." />
         )}
 
         {/* Query & Controls Card */}
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]"
-        >
+        <form onSubmit={handleSubmit} className="wra-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
@@ -725,80 +731,80 @@ export function WalletIntelligenceProfilePage() {
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+                <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/80 via-white to-white p-4 shadow-card dark:border-blue-500/25 dark:from-blue-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-blue-700 dark:text-sky-300">
                     <span>Total Transactions</span>
-                    <Activity className="h-4 w-4 text-[#38BDF8]" />
+                    <Activity className="h-4 w-4" />
                   </div>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
                     {profile.totalTransactions}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     Confirmed native transfers ({profile.failedTransactions} failed excluded)
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+                <div className="rounded-2xl border border-pink-200/80 bg-gradient-to-br from-pink-50/80 via-white to-white p-4 shadow-card dark:border-pink-500/25 dark:from-pink-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-pink-700 dark:text-pink-300">
                     <span>Total Counterparties</span>
-                    <Users className="h-4 w-4 text-[#14B8A6]" />
+                    <Users className="h-4 w-4" />
                   </div>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
                     {profile.totalCounterparties}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     Distinct interacted addresses (separate from tx count)
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+                <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/80 via-white to-white p-4 shadow-card dark:border-emerald-500/25 dark:from-emerald-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                     <span>Total Incoming Transactions</span>
-                    <ArrowDownLeft className="h-4 w-4 text-[#14B8A6]" />
+                    <ArrowDownLeft className="h-4 w-4" />
                   </div>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
                     {profile.incomingTransactions}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     {profile.flowAnalysis.incomingTxSharePct !== null
                       ? `${profile.flowAnalysis.incomingTxSharePct}% of confirmed txs`
                       : 'No confirmed transactions'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+                <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 via-white to-white p-4 shadow-card dark:border-amber-500/25 dark:from-amber-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-300">
                     <span>Total Outgoing Transactions</span>
-                    <ArrowUpRight className="h-4 w-4 text-[#38BDF8]" />
+                    <ArrowUpRight className="h-4 w-4" />
                   </div>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
                     {profile.outgoingTransactions}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     {profile.flowAnalysis.outgoingTxSharePct !== null
                       ? `${profile.flowAnalysis.outgoingTxSharePct}% of confirmed txs`
                       : 'No confirmed transactions'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+                <div className="rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-cyan-50/80 via-white to-white p-4 shadow-card dark:border-cyan-500/25 dark:from-cyan-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-cyan-700 dark:text-cyan-300">
                     <span>Total Transaction Volume</span>
-                    <Layers className="h-4 w-4 text-[#14B8A6]" />
+                    <Layers className="h-4 w-4" />
                   </div>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
                     {formatEth(profile.totalTransactionVolume, 4)}{' '}
                     <span className="text-xs font-medium text-slate-500">{profile.unit}</span>
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                     Incoming + outgoing native {profile.unit}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+                <div className="rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/80 via-white to-white p-4 shadow-card dark:border-purple-500/25 dark:from-purple-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-purple-700 dark:text-purple-300">
                     <span>Average Transaction Value</span>
-                    <TrendingUp className="h-4 w-4 text-[#38BDF8]" />
+                    <TrendingUp className="h-4 w-4" />
                   </div>
                   <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-[#F8FAFC]">
                     {profile.averageTransactionValue !== null ? (

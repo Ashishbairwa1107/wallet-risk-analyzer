@@ -5,12 +5,20 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  Bell,
   Bookmark,
   BookmarkCheck,
   BookmarkPlus,
+  Brain,
+  Briefcase,
   Eye,
+  GitBranch,
+  PieChart as PieChartIcon,
+  Plus,
   Search,
+  SearchCheck,
   ShieldAlert,
+  TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -26,10 +34,19 @@ import { CopyButton } from '@/components/common/CopyButton';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { DashboardSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
+import { CasePriorityBadge, CaseStatusBadge } from '@/components/investigations/CaseBadges';
+import {
+  formatRelativeTime,
+  getNotificationTargetRoute,
+  NOTIFICATION_CATEGORY_META,
+} from '@/components/notifications/notificationHelpers';
+import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { getAnalysisHistory, getDashboardMetrics } from '@/services/walletService';
+import { listInvestigationCases } from '@/services/investigationService';
+import { InvestigationListItem } from '@/types/investigation';
 import {
   AnalysisHistoryItem,
   BlockchainNetworkId,
@@ -37,16 +54,18 @@ import {
   RiskCategory,
   WatchlistEntry,
 } from '@/types/wallet';
-import { formatDateTime, shortenAddress } from '@/utils/formatters';
+import { formatDateShort, formatDateTime, shortenAddress } from '@/utils/formatters';
 import { getNetworkMeta } from '@/utils/validators';
 import { toast } from 'sonner';
 
 export function DashboardPage() {
+  const { user, isDemoSession } = useAuth();
   const { useDemoMode, setUseDemoMode, settings } = useSettings();
   const { isWatched, findWatchedEntry, removeWallet } = useWatchlist();
-  const { refreshUnreadCount } = useNotifications();
+  const { notifications, unreadCount, refreshUnreadCount } = useNotifications();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [recentAnalyses, setRecentAnalyses] = useState<AnalysisHistoryItem[]>([]);
+  const [recentCases, setRecentCases] = useState<InvestigationListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,12 +84,16 @@ export function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [m, hist] = await Promise.all([
+      const [m, hist, casesRes] = await Promise.all([
         getDashboardMetrics({ useDemoMode, thresholds: settings.riskThresholds }),
         getAnalysisHistory({ useDemoMode, thresholds: settings.riskThresholds }),
+        listInvestigationCases({ limit: 4, sortBy: 'updatedAt', order: 'desc' }, { useDemoMode }).catch(
+          () => null
+        ),
       ]);
       setMetrics(m);
       setRecentAnalyses(hist);
+      setRecentCases(casesRes?.items ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard overview.');
     } finally {
@@ -133,6 +156,8 @@ export function DashboardPage() {
     }
   };
 
+  const recentNotifications = notifications.slice(0, 4);
+
   return (
     <DashboardLayout
       title="Analytics Overview"
@@ -142,6 +167,60 @@ export function DashboardPage() {
         {(useDemoMode || metrics?.dataSource === 'demo') && (
           <DemoBanner text="DEMO DATA — Dashboard metrics, charts, and recent records are illustrative sample data until a live ML backend is connected." />
         )}
+
+        {/* Welcome & Quick Actions Banner */}
+        <section className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-600/[0.08] via-white to-purple-600/[0.08] p-5 shadow-card dark:border-blue-500/25 dark:from-blue-950/50 dark:via-[#131E34] dark:to-purple-950/35 dark:shadow-card-dark sm:p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-blue-500/15 blur-2xl"
+          />
+          <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-100/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
+                  Command Center
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-[#263654] dark:bg-[#0D1526] dark:text-slate-300">
+                  {isDemoSession || useDemoMode ? 'Illustrative Preview' : 'Live Connected'}
+                </span>
+              </div>
+              <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                Welcome back{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''} — Blockchain Risk Intelligence
+              </h2>
+              <p className="max-w-2xl text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Monitor analyzed wallet addresses, trace multi-hop fund flows, inspect XAI feature attributions, and manage investigation cases from one unified console.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to="/analyze" className="wra-btn-primary">
+                <SearchCheck className="h-3.5 w-3.5" />
+                Analyze Wallet
+              </Link>
+              <Link
+                to="/fund-flow"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50/80 px-3.5 py-2 text-xs font-semibold text-orange-700 transition hover:border-orange-300 hover:bg-orange-100/80 dark:border-orange-500/30 dark:bg-orange-500/12 dark:text-orange-300 dark:hover:bg-orange-500/20"
+              >
+                <GitBranch className="h-3.5 w-3.5" />
+                Trace Fund Flow
+              </Link>
+              <Link
+                to="/xai"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50/80 px-3.5 py-2 text-xs font-semibold text-purple-700 transition hover:border-purple-300 hover:bg-purple-100/80 dark:border-purple-500/30 dark:bg-purple-500/12 dark:text-purple-300 dark:hover:bg-purple-500/20"
+              >
+                <Brain className="h-3.5 w-3.5" />
+                Explainable AI
+              </Link>
+              <Link
+                to="/investigations/new"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50/80 px-3.5 py-2 text-xs font-semibold text-pink-700 transition hover:border-pink-300 hover:bg-pink-100/80 dark:border-pink-500/30 dark:bg-pink-500/12 dark:text-pink-300 dark:hover:bg-pink-500/20"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Case
+              </Link>
+            </div>
+          </div>
+        </section>
 
         {error ? (
           <ErrorState
@@ -161,7 +240,7 @@ export function DashboardPage() {
                 subtitle="Unique public addresses"
                 badge={metrics.dataSource === 'demo' ? 'Demo' : 'Live'}
                 icon={Wallet}
-                accent="sky"
+                accent="blue"
               />
               <StatCard
                 title="High-Risk Wallets"
@@ -185,66 +264,230 @@ export function DashboardPage() {
                 subtitle="Completed pipeline evaluations"
                 badge={metrics.dataSource === 'demo' ? 'Demo' : 'Live'}
                 icon={Activity}
-                accent="teal"
+                accent="cyan"
               />
             </div>
 
             {/* Charts Row */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033] lg:col-span-4">
-                <div className="mb-3 flex items-center justify-between">
+              <div className="wra-card p-5 lg:col-span-4">
+                <div className="mb-3 flex items-center justify-between border-b border-slate-200/75 pb-3 dark:border-[#1E2D47]">
                   <div>
-                    <h2 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                       Wallet Risk Distribution
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Breakdown by risk tier
                     </p>
                   </div>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/12 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400">
+                    <PieChartIcon className="h-4 w-4" />
+                  </span>
                 </div>
                 <RiskDistributionChart data={metrics.riskDistribution} />
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033] lg:col-span-4">
-                <div className="mb-3">
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
-                    Suspicious Activity Trend
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                    Analyses vs elevated risk indicators
-                  </p>
+              <div className="wra-card p-5 lg:col-span-4">
+                <div className="mb-3 flex items-center justify-between border-b border-slate-200/75 pb-3 dark:border-[#1E2D47]">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Suspicious Activity Trend
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Analyses vs elevated risk indicators
+                    </p>
+                  </div>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/12 text-blue-600 dark:bg-sky-500/15 dark:text-sky-400">
+                    <TrendingUp className="h-4 w-4" />
+                  </span>
                 </div>
                 <ActivityTrendChart data={metrics.activityTrend} />
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033] lg:col-span-4">
-                <div className="mb-3 flex items-center justify-between">
+              <div className="wra-card p-5 lg:col-span-4">
+                <div className="mb-3 flex items-center justify-between border-b border-slate-200/75 pb-3 dark:border-[#1E2D47]">
                   <div>
-                    <h2 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                       Transaction Volume
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Observed daily ETH volume
                     </p>
                   </div>
-                  <BarChart3 className="h-4 w-4 text-[#14B8A6]" />
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/12 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-400">
+                    <BarChart3 className="h-4 w-4" />
+                  </span>
                 </div>
                 <VolumeBarChart data={metrics.volumeByDay} />
               </div>
             </div>
 
+            {/* Recent Investigations + Notifications Split */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Recent Investigations */}
+              <div className="wra-card p-5 lg:col-span-7">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5 dark:border-[#1E2D47]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-pink-500/12 text-pink-600 dark:bg-pink-500/15 dark:text-pink-400">
+                      <Briefcase className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Recent Investigation Cases
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Active case workspaces &amp; priority status
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to="/investigations"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-pink-600 transition hover:underline dark:text-pink-400"
+                  >
+                    View All
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+
+                {recentCases.length === 0 ? (
+                  <div className="mt-4">
+                    <EmptyState
+                      title="No investigation cases yet"
+                      description="Create a structured investigation case to link wallets, fund-flow traces, and evidence notes."
+                      action={
+                        <Link to="/investigations/new" className="wra-btn-primary">
+                          Create Case
+                        </Link>
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-2.5">
+                    {recentCases.map((c) => (
+                      <Link
+                        key={c.id}
+                        to={`/investigations/${c.caseId}`}
+                        className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200/85 bg-slate-50/75 p-3.5 transition hover:border-pink-300 hover:bg-pink-50/40 dark:border-[#1E2D47] dark:bg-[#0D1526]/80 dark:hover:border-pink-500/40 dark:hover:bg-pink-950/20 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[11px] font-bold text-pink-600 dark:text-pink-400">
+                              {c.caseId}
+                            </span>
+                            <CaseStatusBadge status={c.status} />
+                            <CasePriorityBadge priority={c.priority} />
+                          </div>
+                          <p className="mt-1 truncate text-xs font-bold text-slate-900 dark:text-white">
+                            {c.title}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span>{c.counts.wallets} wallets</span>
+                          <span>·</span>
+                          <span>{formatDateShort(c.updatedAt)}</span>
+                          <ArrowRight className="h-3.5 w-3.5 text-pink-500" />
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Recent Notifications */}
+              <div className="wra-card p-5 lg:col-span-5">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 pb-3.5 dark:border-[#1E2D47]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+                      <Bell className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                          Notifications
+                        </h2>
+                        {unreadCount > 0 && (
+                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                            {unreadCount} new
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Latest alerts &amp; reports
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to="/notifications"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 transition hover:underline dark:text-amber-400"
+                  >
+                    Open Center
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+
+                {recentNotifications.length === 0 ? (
+                  <div className="mt-4">
+                    <EmptyState
+                      title="No notifications yet"
+                      description="Alerts for completed analyses, high-risk detections, and generated PDF reports will appear here."
+                    />
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-2.5">
+                    {recentNotifications.map((item) => {
+                      const meta =
+                        NOTIFICATION_CATEGORY_META[item.type] ||
+                        NOTIFICATION_CATEGORY_META.analysis_completed;
+                      const Icon = meta.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => navigate(getNotificationTargetRoute(item))}
+                          className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition hover:border-amber-300 dark:hover:border-amber-500/40 ${
+                            !item.isRead
+                              ? 'border-blue-200/80 bg-blue-50/50 dark:border-sky-500/25 dark:bg-sky-500/[0.06]'
+                              : 'border-slate-200/80 bg-slate-50/70 dark:border-[#1E2D47] dark:bg-[#0D1526]/70'
+                          }`}
+                        >
+                          <div
+                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${meta.iconWrapperClass}`}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                                {item.title}
+                              </p>
+                              <span className="shrink-0 text-[10px] text-slate-400">
+                                {formatRelativeTime(item.createdAt)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500 dark:text-slate-400">
+                              {item.message}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Recent Suspicious Wallets Section */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449]">
+            <div className="wra-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47]">
                 <div className="flex items-center gap-2.5">
-                  <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-2 text-[#EF4444]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-200 bg-red-500/12 text-red-600 dark:border-red-500/30 dark:text-red-400">
                     <ShieldAlert className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
                       Recent High-Attention &amp; Suspicious Wallets
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Addresses classified as High or Critical risk requiring priority review
                     </p>
                   </div>
@@ -254,16 +497,13 @@ export function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setWatchlistModalTarget({})}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-[#38BDF8] hover:text-[#38BDF8] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
+                    className="wra-btn-secondary"
                   >
-                    <BookmarkPlus className="h-3.5 w-3.5 text-[#14B8A6]" />
+                    <BookmarkPlus className="h-3.5 w-3.5 text-emerald-500" />
                     Add to Watchlist
                   </button>
-                  <Link
-                    to="/watchlist"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-[#38BDF8] hover:text-[#38BDF8] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
-                  >
-                    <Bookmark className="h-3.5 w-3.5" />
+                  <Link to="/watchlist" className="wra-btn-secondary">
+                    <Bookmark className="h-3.5 w-3.5 text-emerald-500" />
                     Manage Watchlist
                   </Link>
                 </div>
@@ -281,14 +521,19 @@ export function DashboardPage() {
                   {recentSuspicious.map((item) => {
                     const net = getNetworkMeta(item.chain);
                     const watched = isWatched(item.walletAddress, item.chain);
+                    const isCritical = item.riskCategory === 'Critical';
                     return (
                       <div
                         key={item.analysisId}
-                        className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 transition hover:border-slate-300 dark:border-[#263449] dark:bg-[#111827] dark:hover:border-slate-600 sm:flex-row sm:items-center"
+                        className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center ${
+                          isCritical
+                            ? 'border-red-200/80 bg-gradient-to-r from-red-50/60 to-white dark:border-red-500/25 dark:from-red-950/25 dark:to-[#0D1526]'
+                            : 'border-orange-200/80 bg-gradient-to-r from-orange-50/60 to-white dark:border-orange-500/25 dark:from-orange-950/25 dark:to-[#0D1526]'
+                        }`}
                       >
-                        <div className="min-w-0 space-y-1">
+                        <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="truncate font-mono text-xs font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                            <span className="truncate font-mono text-xs font-bold text-slate-900 dark:text-white">
                               {shortenAddress(item.walletAddress, 10, 6)}
                             </span>
                             <CopyButton
@@ -298,7 +543,7 @@ export function DashboardPage() {
                             />
                             <RiskBadge category={item.riskCategory} score={item.riskScore} />
                           </div>
-                          <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                             {net.name} · {item.totalTransactions} txs · {formatDateTime(item.analyzedAt)}
                           </p>
                         </div>
@@ -308,10 +553,10 @@ export function DashboardPage() {
                             type="button"
                             onClick={() => toggleWatchlist(item)}
                             title={watched ? 'Remove from watchlist' : 'Save to watchlist'}
-                            className={`rounded-lg border p-1.5 transition ${
+                            className={`rounded-xl border p-2 transition ${
                               watched
-                                ? 'border-[#38BDF8]/40 bg-[#38BDF8]/10 text-[#38BDF8]'
-                                : 'border-slate-200 bg-white text-slate-500 hover:text-slate-900 dark:border-[#263449] dark:bg-[#172033] dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]'
+                                ? 'border-emerald-400/50 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                                : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-900 dark:border-[#263654] dark:bg-[#131E34] dark:text-slate-400 dark:hover:text-white'
                             }`}
                           >
                             {watched ? (
@@ -323,7 +568,7 @@ export function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => navigate(`/results/${item.analysisId}`)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#38BDF8]/15 px-3 py-1.5 text-xs font-semibold text-[#0284C7] transition hover:bg-[#38BDF8]/25 dark:text-[#38BDF8]"
+                            className="inline-flex items-center gap-1 rounded-xl bg-blue-600/12 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-600/20 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
                           >
                             Investigate
                             <ArrowRight className="h-3.5 w-3.5" />
@@ -337,13 +582,13 @@ export function DashboardPage() {
             </div>
 
             {/* Recent Wallet Analyses Table */}
-            <div className="rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]">
-              <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 dark:border-[#263449] sm:flex-row sm:items-center">
+            <div className="wra-card overflow-hidden">
+              <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 p-5 dark:border-[#1E2D47] sm:flex-row sm:items-center">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     Recent Wallet Analyses
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Inspect recent risk assessments or start a new wallet scan
                   </p>
                 </div>
@@ -360,7 +605,7 @@ export function DashboardPage() {
                       }}
                       aria-label="Filter recent analyses by wallet address"
                       placeholder="Filter wallet address..."
-                      className="rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-[#F8FAFC]"
+                      className="wra-input py-1.5 pl-8 pr-3"
                     />
                   </div>
 
@@ -371,7 +616,7 @@ export function DashboardPage() {
                       setPage(1);
                     }}
                     aria-label="Filter by risk level"
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-300"
+                    className="wra-select py-1.5"
                   >
                     <option value="All">All Risk Levels</option>
                     <option value="Low">Low Risk</option>
@@ -380,10 +625,7 @@ export function DashboardPage() {
                     <option value="Critical">Critical Risk</option>
                   </select>
 
-                  <Link
-                    to="/analyze"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#38BDF8] px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
-                  >
+                  <Link to="/analyze" className="wra-btn-primary">
                     New Analysis
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -400,28 +642,35 @@ export function DashboardPage() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]">
+                    <thead className="wra-table-head">
                       <tr>
-                        <th className="px-4 py-3">Wallet Address</th>
-                        <th className="px-4 py-3">Blockchain</th>
-                        <th className="px-4 py-3">Risk Score</th>
-                        <th className="px-4 py-3">Risk Level</th>
-                        <th className="px-4 py-3">Analysis Date</th>
-                        <th className="px-4 py-3 text-right">Actions</th>
+                        <th className="px-4 py-3.5">Wallet Address</th>
+                        <th className="px-4 py-3.5">Blockchain</th>
+                        <th className="px-4 py-3.5">Risk Score</th>
+                        <th className="px-4 py-3.5">Risk Level</th>
+                        <th className="px-4 py-3.5">Analysis Date</th>
+                        <th className="px-4 py-3.5 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-[#263449]">
+                    <tbody className="divide-y divide-slate-200/80 dark:divide-[#1E2D47]">
                       {paginated.map((row) => {
                         const net = getNetworkMeta(row.chain);
                         const watched = isWatched(row.walletAddress, row.chain);
+                        const barColor =
+                          row.riskCategory === 'Critical'
+                            ? 'bg-red-500'
+                            : row.riskCategory === 'High'
+                              ? 'bg-orange-500'
+                              : row.riskCategory === 'Medium'
+                                ? 'bg-amber-500'
+                                : 'bg-emerald-500';
                         return (
-                          <tr
-                            key={row.analysisId}
-                            className="transition-colors hover:bg-slate-50 dark:hover:bg-[#111827]/50"
-                          >
-                            <td className="px-4 py-3 font-mono font-medium text-slate-900 dark:text-[#F8FAFC]">
+                          <tr key={row.analysisId} className="wra-table-row">
+                            <td className="px-4 py-3.5 font-mono font-semibold text-slate-900 dark:text-white">
                               <div className="flex items-center gap-2">
-                                <span>{shortenAddress(row.walletAddress, 8, 6)}</span>
+                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] dark:bg-[#0D1526]">
+                                  {shortenAddress(row.walletAddress, 8, 6)}
+                                </span>
                                 <CopyButton
                                   value={row.walletAddress}
                                   label="Copy wallet address"
@@ -429,28 +678,38 @@ export function DashboardPage() {
                                 />
                               </div>
                             </td>
-                            <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                            <td className="px-4 py-3.5 font-medium text-slate-600 dark:text-slate-300">
                               {net.name}
                             </td>
-                            <td className="px-4 py-3 font-mono font-semibold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
-                              {row.riskScore} / 100
+                            <td className="px-4 py-3.5">
+                              <div className="flex items-center gap-2.5">
+                                <span className="w-14 font-mono font-bold text-slate-900 tabular-nums dark:text-white">
+                                  {row.riskScore} / 100
+                                </span>
+                                <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-slate-200 dark:bg-[#1E2D47] sm:block">
+                                  <div
+                                    className={`h-full rounded-full ${barColor}`}
+                                    style={{ width: `${Math.max(4, row.riskScore)}%` }}
+                                  />
+                                </div>
+                              </div>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-4 py-3.5">
                               <RiskBadge category={row.riskCategory} />
                             </td>
-                            <td className="px-4 py-3 text-slate-600 dark:text-[#94A3B8]">
+                            <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
                               {formatDateTime(row.analyzedAt)}
                             </td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="px-4 py-3.5 text-right">
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => toggleWatchlist(row)}
                                   title={watched ? 'Remove from watchlist' : 'Add to watchlist'}
-                                  className={`rounded-lg border p-1.5 transition ${
+                                  className={`rounded-xl border p-1.5 transition ${
                                     watched
-                                      ? 'border-[#38BDF8]/40 bg-[#38BDF8]/10 text-[#38BDF8]'
-                                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]'
+                                      ? 'border-emerald-400/50 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-900 dark:border-[#263654] dark:bg-[#0D1526] dark:text-slate-400 dark:hover:text-white'
                                   }`}
                                 >
                                   {watched ? (
@@ -462,9 +721,9 @@ export function DashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() => navigate(`/results/${row.analysisId}`)}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-[#38BDF8] hover:text-[#38BDF8] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
+                                  className="wra-btn-secondary py-1.5 text-xs"
                                 >
-                                  <Eye className="h-3.5 w-3.5" />
+                                  <Eye className="h-3.5 w-3.5 text-blue-600 dark:text-sky-400" />
                                   View Details
                                 </button>
                               </div>

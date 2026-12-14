@@ -79,12 +79,14 @@ export function XaiComparisonSection({ historyItems }: XaiComparisonSectionProps
   const tickColor = theme === 'dark' ? '#94A3B8' : '#64748b';
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449] sm:flex-row sm:items-center">
+    <section className="wra-card p-6">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47] sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <GitCompare className="h-4 w-4 text-[#38BDF8]" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/12 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400">
+              <GitCompare className="h-4 w-4" />
+            </span>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               High-Risk vs Low-Risk Wallet Comparison
             </h2>
           </div>

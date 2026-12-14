@@ -40,12 +40,14 @@ export function XaiGlobalIntelligenceSection({
   }, [globalData]);
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449]">
+    <section className="wra-card p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47]">
         <div>
           <div className="flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-[#14B8A6]" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/12 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400">
+              <Cpu className="h-4 w-4" />
+            </span>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Model Intelligence (Global Model Explainability)
             </h2>
           </div>

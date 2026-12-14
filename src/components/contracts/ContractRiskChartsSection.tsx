@@ -28,8 +28,9 @@ const SEVERITY_COLORS: Record<string, string> = {
 
 export function ContractRiskChartsSection({ result }: ContractRiskChartsSectionProps) {
   const { theme } = useTheme();
-  const gridColor = theme === 'dark' ? '#263449' : '#e2e8f0';
-  const tickColor = theme === 'dark' ? '#94A3B8' : '#64748b';
+  const isDark = theme === 'dark';
+  const gridColor = isDark ? '#1E2D47' : '#E2E8F0';
+  const tickColor = isDark ? '#94A3B8' : '#64748B';
 
   const severityChartData = [
     { name: 'Critical', count: result.severityCounts.Critical || 0 },
@@ -47,14 +48,16 @@ export function ContractRiskChartsSection({ result }: ContractRiskChartsSectionP
   ];
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-4 dark:border-[#263449]">
-        <BarChart3 className="h-4 w-4 text-[#38BDF8]" />
+    <section className="wra-card p-6">
+      <div className="flex items-center gap-2.5 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47]">
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+          <BarChart3 className="h-4 w-4" />
+        </span>
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
-            6. Risk Breakdown & Security Coverage
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            6. Risk Breakdown &amp; Security Coverage
           </h2>
-          <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Category counts, severity distribution, heuristic risk contribution, and inspection coverage
           </p>
         </div>

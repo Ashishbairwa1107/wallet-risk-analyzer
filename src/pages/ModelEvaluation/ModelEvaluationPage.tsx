@@ -13,6 +13,7 @@ import {
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Skeleton } from '@/components/common/Skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { isApiConfigured } from '@/services/api';
@@ -28,27 +29,36 @@ function MetricCard({
   label,
   value,
   sub,
+  accent = 'purple',
 }: {
   label: string;
   value: string;
   sub: string;
+  accent?: 'purple' | 'blue' | 'cyan' | 'green';
 }) {
   const unavailable = value === 'Unavailable';
+  const accentCls = {
+    purple:
+      'border-purple-200/80 bg-gradient-to-br from-purple-50/80 via-white to-white dark:border-purple-500/25 dark:from-purple-950/30 dark:via-[#131E34] dark:to-[#131E34]',
+    blue: 'border-blue-200/80 bg-gradient-to-br from-blue-50/80 via-white to-white dark:border-blue-500/25 dark:from-blue-950/30 dark:via-[#131E34] dark:to-[#131E34]',
+    cyan: 'border-cyan-200/80 bg-gradient-to-br from-cyan-50/80 via-white to-white dark:border-cyan-500/25 dark:from-cyan-950/30 dark:via-[#131E34] dark:to-[#131E34]',
+    green:
+      'border-emerald-200/80 bg-gradient-to-br from-emerald-50/80 via-white to-white dark:border-emerald-500/25 dark:from-emerald-950/30 dark:via-[#131E34] dark:to-[#131E34]',
+  }[accent];
+
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]">
-      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+    <div className={`rounded-2xl border p-5 shadow-card dark:shadow-card-dark ${accentCls}`}>
+      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
         {label}
       </span>
       <p
-        className={`mt-2 text-2xl font-bold tabular-nums ${
-          unavailable
-            ? 'text-slate-400 dark:text-slate-500'
-            : 'text-slate-900 dark:text-[#F8FAFC]'
+        className={`mt-2 text-2xl font-extrabold tabular-nums ${
+          unavailable ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'
         }`}
       >
         {value}
       </p>
-      <p className="mt-1.5 text-[11px] text-slate-500 dark:text-[#94A3B8]">{sub}</p>
+      <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">{sub}</p>
     </div>
   );
 }
@@ -91,17 +101,36 @@ export function ModelEvaluationPage() {
 
   const content = (
     <div className="space-y-6">
+      <ModuleHeader
+        icon={Cpu}
+        badge="ML Performance"
+        title="Model Evaluation Telemetry & Confusion Matrix"
+        description="Inspect live Precision, Recall, F1-Score, PR-AUC, and holdout confusion matrix reported directly by the FastAPI ML backend."
+        accent="purple"
+        actions={
+          <button
+            type="button"
+            onClick={loadHealth}
+            disabled={loading}
+            className="wra-btn-secondary"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh Backend Metrics
+          </button>
+        }
+      />
+
       {/* Top Backend & ML Service Connection Status */}
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033] sm:flex-row sm:items-center">
+      <div className="wra-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
         <div className="flex items-start gap-3">
-          <div className="rounded-lg bg-[#38BDF8]/10 p-2.5 text-[#38BDF8]">
+          <div className="rounded-xl bg-purple-500/12 p-2.5 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400">
             <Cpu className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Live ML Backend Telemetry
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {!apiReady
                 ? 'VITE_API_BASE_URL is not configured. Evaluation metrics are strictly hidden rather than invented.'
                 : fetchError
@@ -110,16 +139,6 @@ export function ModelEvaluationPage() {
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={loadHealth}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:border-[#38BDF8] hover:text-[#38BDF8] disabled:opacity-50 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 sm:self-center"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh Backend Metrics
-        </button>
       </div>
 
       {/* Warning when metrics are unavailable */}
@@ -158,6 +177,7 @@ export function ModelEvaluationPage() {
             <MetricCard
               label="Precision (Illicit Class)"
               value={formatMetric(metrics?.precision)}
+              accent="blue"
               sub={
                 metrics?.precision !== undefined
                   ? 'TP / (TP + FP) on temporal test split'
@@ -167,6 +187,7 @@ export function ModelEvaluationPage() {
             <MetricCard
               label="Recall (Illicit Class)"
               value={formatMetric(metrics?.recall)}
+              accent="purple"
               sub={
                 metrics?.recall !== undefined
                   ? 'TP / (TP + FN) on temporal test split'
@@ -176,6 +197,7 @@ export function ModelEvaluationPage() {
             <MetricCard
               label="F1-Score"
               value={formatMetric(metrics?.f1_score)}
+              accent="green"
               sub={
                 metrics?.f1_score !== undefined
                   ? 'Harmonic mean of Precision & Recall'
@@ -185,6 +207,7 @@ export function ModelEvaluationPage() {
             <MetricCard
               label="PR-AUC"
               value={formatMetric(metrics?.pr_auc)}
+              accent="cyan"
               sub={
                 metrics?.pr_auc !== undefined
                   ? 'Area under Precision-Recall curve'

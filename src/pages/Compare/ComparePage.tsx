@@ -16,6 +16,7 @@ import { BlockchainSelector } from '@/components/wallet/BlockchainSelector';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { CopyButton } from '@/components/common/CopyButton';
 import { useSettings } from '@/context/SettingsContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -120,8 +121,8 @@ export function ComparePage() {
       ]
     : [];
 
-  const gridColor = theme === 'dark' ? '#263449' : '#e2e8f0';
-  const tickColor = theme === 'dark' ? '#94A3B8' : '#64748b';
+  const gridColor = theme === 'dark' ? '#1E2D47' : '#E2E8F0';
+  const tickColor = theme === 'dark' ? '#94A3B8' : '#64748B';
   const scoreDiff = comparison
     ? Math.abs(comparison.walletA.riskScore - comparison.walletB.riskScore)
     : 0;
@@ -132,15 +133,20 @@ export function ComparePage() {
       subtitle="Side-by-side behavioral, volume, risk score, and evidence comparison between two addresses"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={GitCompare}
+          badge="Wallet Comparison"
+          title="Side-by-Side Behavioral & Risk Comparison"
+          description="Contrast two blockchain wallet addresses across risk score, transfer volume, counterparty breadth, and evidence."
+          accent="purple"
+        />
+
         {useDemoMode && (
           <DemoBanner text="DEMO DATA — Wallet comparison metrics are illustrative sample outputs when no backend API is connected." />
         )}
 
         {/* Comparison Form */}
-        <form
-          onSubmit={runCompare}
-          className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]"
-        >
+        <form onSubmit={runCompare} className="wra-card p-6">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <WalletInput
@@ -252,16 +258,13 @@ export function ComparePage() {
             {/* Side-by-Side Profile Cards */}
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               {[
-                { label: 'Wallet A', data: comparison.walletA, accent: '#38BDF8' },
-                { label: 'Wallet B', data: comparison.walletB, accent: '#14B8A6' },
+                { label: 'Wallet A', data: comparison.walletA, accent: '#3B82F6' },
+                { label: 'Wallet B', data: comparison.walletB, accent: '#8B5CF6' },
               ].map(({ label, data, accent }) => (
-                <div
-                  key={label}
-                  className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]"
-                >
+                <div key={label} className="wra-card p-6">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="rounded-md px-2.5 py-0.5 text-xs font-semibold text-slate-950"
+                      className="rounded-lg px-2.5 py-1 text-xs font-bold text-white shadow-sm"
                       style={{ backgroundColor: accent }}
                     >
                       {label}
@@ -322,7 +325,7 @@ export function ComparePage() {
 
             {/* Charts + Behavioral Evidence */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033] lg:col-span-7">
+              <div className="wra-card p-6 lg:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">

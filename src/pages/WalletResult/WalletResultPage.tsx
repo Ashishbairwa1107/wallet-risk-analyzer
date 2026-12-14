@@ -198,9 +198,9 @@ export function WalletResultPage() {
         {isDemo && <DemoBanner />}
 
         {/* I. Report Actions Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-[#94A3B8]">
-            <span className="font-mono font-semibold text-slate-900 dark:text-[#F8FAFC]">
+        <div className="wra-card flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span className="rounded-lg bg-blue-500/10 px-2.5 py-1 font-mono font-bold text-blue-700 dark:bg-sky-500/15 dark:text-sky-300">
               ID: {result.analysisId}
             </span>
             <span>•</span>
@@ -213,7 +213,7 @@ export function WalletResultPage() {
             {result.modelVersion && (
               <>
                 <span>•</span>
-                <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-300">
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:border-[#263654] dark:bg-[#0D1526] dark:text-slate-300">
                   {result.modelVersion}
                 </span>
               </>
@@ -221,21 +221,13 @@ export function WalletResultPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#38BDF8] px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
-            >
+            <button type="button" onClick={handleDownloadPdf} className="wra-btn-primary">
               <Download className="h-3.5 w-3.5" />
               Download PDF Report
             </button>
 
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-[#1e293b]"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-[#14B8A6]" />
+            <button type="button" onClick={handleExportCsv} className="wra-btn-secondary">
+              <FileSpreadsheet className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
               Export CSV
             </button>
 
@@ -303,22 +295,22 @@ export function WalletResultPage() {
         {/* A. Wallet Overview + B. Risk Assessment Card */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* A. Wallet Overview */}
-          <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033] lg:col-span-5">
+          <div className="wra-card p-6 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 Wallet Overview
               </h2>
-              <span className="rounded-full border border-[#14B8A6]/30 bg-[#14B8A6]/10 px-2.5 py-0.5 text-xs font-medium text-[#14B8A6]">
+              <span className="rounded-full border border-cyan-200 bg-cyan-500/12 px-2.5 py-0.5 text-xs font-semibold text-cyan-700 dark:border-cyan-500/30 dark:text-cyan-300">
                 {network.name}
               </span>
             </div>
 
-            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#263449] dark:bg-[#111827]">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+            <div className="wra-surface-muted mt-4 p-3.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Public Wallet Address
               </span>
               <div className="mt-1 flex items-center justify-between gap-2">
-                <p className="break-all font-mono text-xs font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                <p className="break-all font-mono text-xs font-bold text-slate-900 dark:text-white">
                   {result.walletAddress}
                 </p>
                 <div className="flex shrink-0 items-center gap-1">
@@ -326,10 +318,10 @@ export function WalletResultPage() {
                     type="button"
                     onClick={handleCopyAddress}
                     title="Copy wallet address"
-                    className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:text-slate-900 dark:border-[#263449] dark:bg-[#172033] dark:text-slate-300"
+                    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:text-slate-900 dark:border-[#263654] dark:bg-[#131E34] dark:text-slate-300"
                   >
                     {copiedAddr ? (
-                      <Check className="h-3.5 w-3.5 text-[#22C55E]" />
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -340,7 +332,7 @@ export function WalletResultPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Open in Explorer"
-                      className="rounded-md border border-slate-200 bg-white p-1.5 text-[#38BDF8] dark:border-[#263449] dark:bg-[#172033]"
+                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-blue-600 dark:border-[#263654] dark:bg-[#131E34] dark:text-sky-400"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
@@ -350,27 +342,27 @@ export function WalletResultPage() {
             </div>
 
             <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-lg border border-slate-200 p-3 dark:border-[#263449]">
-                <dt className="text-slate-500 dark:text-[#94A3B8]">First Transaction</dt>
-                <dd className="mt-1 font-semibold text-slate-900 dark:text-[#F8FAFC]">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-[#1E2D47] dark:bg-[#0D1526]/70">
+                <dt className="text-slate-500 dark:text-slate-400">First Transaction</dt>
+                <dd className="mt-1 font-bold text-slate-900 dark:text-white">
                   {formatDateShort(result.firstTransactionDate)}
                 </dd>
               </div>
-              <div className="rounded-lg border border-slate-200 p-3 dark:border-[#263449]">
-                <dt className="text-slate-500 dark:text-[#94A3B8]">Last Transaction</dt>
-                <dd className="mt-1 font-semibold text-slate-900 dark:text-[#F8FAFC]">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-[#1E2D47] dark:bg-[#0D1526]/70">
+                <dt className="text-slate-500 dark:text-slate-400">Last Transaction</dt>
+                <dd className="mt-1 font-bold text-slate-900 dark:text-white">
                   {formatDateShort(result.lastTransactionDate)}
                 </dd>
               </div>
-              <div className="rounded-lg border border-slate-200 p-3 dark:border-[#263449]">
-                <dt className="text-slate-500 dark:text-[#94A3B8]">Total Transactions</dt>
-                <dd className="mt-1 text-base font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+              <div className="rounded-xl border border-blue-200/80 bg-blue-50/60 p-3 dark:border-blue-500/25 dark:bg-blue-950/25">
+                <dt className="text-blue-700 dark:text-sky-300">Total Transactions</dt>
+                <dd className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
                   {result.totalTransactions}
                 </dd>
               </div>
-              <div className="rounded-lg border border-slate-200 p-3 dark:border-[#263449]">
-                <dt className="text-slate-500 dark:text-[#94A3B8]">Unique Counterparties</dt>
-                <dd className="mt-1 text-base font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+              <div className="rounded-xl border border-cyan-200/80 bg-cyan-50/60 p-3 dark:border-cyan-500/25 dark:bg-cyan-950/25">
+                <dt className="text-cyan-700 dark:text-cyan-300">Unique Counterparties</dt>
+                <dd className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
                   {result.uniqueCounterparties}
                 </dd>
               </div>
@@ -396,59 +388,59 @@ export function WalletResultPage() {
 
         {/* D. Transaction Statistics */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+          <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/80 to-white p-4 shadow-card dark:border-emerald-500/25 dark:from-emerald-950/30 dark:to-[#131E34]">
+            <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <span>Incoming Tx</span>
-              <ArrowDownLeft className="h-3.5 w-3.5 text-[#22C55E]" />
+              <ArrowDownLeft className="h-4 w-4" />
             </div>
-            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+            <p className="mt-2 text-xl font-extrabold text-slate-900 tabular-nums dark:text-white">
               {result.statistics.totalIncomingTx}
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+          <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 to-white p-4 shadow-card dark:border-amber-500/25 dark:from-amber-950/30 dark:to-[#131E34]">
+            <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-300">
               <span>Outgoing Tx</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#F59E0B]" />
+              <ArrowUpRight className="h-4 w-4" />
             </div>
-            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+            <p className="mt-2 text-xl font-extrabold text-slate-900 tabular-nums dark:text-white">
               {result.statistics.totalOutgoingTx}
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <span className="text-xs text-slate-500 dark:text-[#94A3B8]">Incoming Value</span>
-            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+          <div className="rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-cyan-50/80 to-white p-4 shadow-card dark:border-cyan-500/25 dark:from-cyan-950/30 dark:to-[#131E34]">
+            <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-300">Incoming Value</span>
+            <p className="mt-2 text-xl font-extrabold text-slate-900 tabular-nums dark:text-white">
               {formatEth(result.statistics.totalIncomingValueEth, 2)}{' '}
               <span className="text-xs font-medium text-slate-500">{network.symbol}</span>
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <span className="text-xs text-slate-500 dark:text-[#94A3B8]">Outgoing Value</span>
-            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+          <div className="rounded-2xl border border-orange-200/80 bg-gradient-to-br from-orange-50/80 to-white p-4 shadow-card dark:border-orange-500/25 dark:from-orange-950/30 dark:to-[#131E34]">
+            <span className="text-xs font-semibold text-orange-700 dark:text-orange-300">Outgoing Value</span>
+            <p className="mt-2 text-xl font-extrabold text-slate-900 tabular-nums dark:text-white">
               {formatEth(result.statistics.totalOutgoingValueEth, 2)}{' '}
               <span className="text-xs font-medium text-slate-500">{network.symbol}</span>
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+          <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/80 to-white p-4 shadow-card dark:border-blue-500/25 dark:from-blue-950/30 dark:to-[#131E34]">
+            <div className="flex items-center justify-between text-xs font-semibold text-blue-700 dark:text-sky-300">
               <span>Avg Tx Value</span>
-              <Layers className="h-3.5 w-3.5 text-[#38BDF8]" />
+              <Layers className="h-4 w-4" />
             </div>
-            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+            <p className="mt-2 text-xl font-extrabold text-slate-900 tabular-nums dark:text-white">
               {formatEth(result.statistics.averageTxValueEth, 2)}{' '}
               <span className="text-xs font-medium text-slate-500">{network.symbol}</span>
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
+          <div className="rounded-2xl border border-pink-200/80 bg-gradient-to-br from-pink-50/80 to-white p-4 shadow-card dark:border-pink-500/25 dark:from-pink-950/30 dark:to-[#131E34]">
+            <div className="flex items-center justify-between text-xs font-semibold text-pink-700 dark:text-pink-300">
               <span>Interactions</span>
-              <Users className="h-3.5 w-3.5 text-[#14B8A6]" />
+              <Users className="h-4 w-4" />
             </div>
-            <p className="mt-2 text-xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+            <p className="mt-2 text-xl font-extrabold text-slate-900 tabular-nums dark:text-white">
               {result.statistics.uniqueCounterparties}
             </p>
           </div>

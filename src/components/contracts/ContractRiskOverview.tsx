@@ -55,19 +55,21 @@ export function ContractRiskOverview({ result }: ContractRiskOverviewProps) {
   ];
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449]">
-        <div className="flex items-center gap-2">
-          {result.riskScore >= 60 ? (
-            <ShieldAlert className="h-5 w-5 text-red-500" />
-          ) : (
-            <ShieldCheck className="h-5 w-5 text-[#38BDF8]" />
-          )}
+    <section className="wra-card p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47]">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+            {result.riskScore >= 60 ? (
+              <ShieldAlert className="h-5 w-5 text-red-500" />
+            ) : (
+              <ShieldCheck className="h-5 w-5" />
+            )}
+          </div>
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               2. Overall Risk Assessment
             </h2>
-            <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Heuristic severity-weighted screening score (0–100) — not a probability of exploitation
             </p>
           </div>

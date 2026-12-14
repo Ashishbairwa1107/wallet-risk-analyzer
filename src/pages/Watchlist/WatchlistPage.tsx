@@ -23,6 +23,7 @@ import { CopyButton } from '@/components/common/CopyButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { DemoBanner } from '@/components/common/DemoBanner';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { Skeleton, TableSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
@@ -138,40 +139,46 @@ export function WatchlistPage() {
       subtitle="Save, organize, and manually re-analyze selected blockchain wallet addresses"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={Bookmark}
+          badge="Wallet Watchlist"
+          title="Tracked Wallets & Contracts"
+          description="Organize high-attention addresses, monitor latest risk assessments, and trigger manual re-evaluations."
+          accent="green"
+          actions={
+            <button
+              type="button"
+              onClick={() => setAddModalOpen(true)}
+              className="wra-btn-primary"
+            >
+              <BookmarkPlus className="h-4 w-4" />
+              Add to Watchlist
+            </button>
+          }
+        />
+
         {effectiveDemoMode && (
           <DemoBanner text="DEMO MODE — Watchlist preview is running with sample in-memory entries. Connect backend API and sign in to persist wallets in MongoDB." />
         )}
 
         {/* Top Action & Future Monitoring Status Bar */}
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033] sm:flex-row sm:items-center">
+        <div className="wra-card flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-2.5 py-1 text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300">
               <Radio className="h-3 w-3" />
               Background Monitoring – Coming Soon
             </span>
-            <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Manual watchlist management is active. Trigger wallet analyses on demand.
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setAddModalOpen(true)}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
-          >
-            <BookmarkPlus className="h-4 w-4" />
-            Add to Watchlist
-          </button>
         </div>
 
         {/* Summary Cards */}
         {loading && items.length === 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[1, 2, 3, 4].map((idx) => (
-              <div
-                key={idx}
-                className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]"
-              >
+              <div key={idx} className="wra-card p-5">
                 <Skeleton className="h-3 w-28" />
                 <Skeleton className="mt-3 h-7 w-14" />
                 <Skeleton className="mt-3 h-3 w-32" />
@@ -185,7 +192,7 @@ export function WatchlistPage() {
               value={summary.totalSaved}
               subtitle="Personal watchlist entries"
               icon={Bookmark}
-              accent="sky"
+              accent="blue"
             />
             <StatCard
               title="High/Critical Risk"
@@ -206,13 +213,13 @@ export function WatchlistPage() {
               value={summary.recentlyAdded}
               subtitle="Added in last 7 days"
               icon={Sparkles}
-              accent="teal"
+              accent="green"
             />
           </div>
         )}
 
         {/* Search, Filter & Sort Toolbar */}
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033] lg:grid-cols-12">
+        <div className="wra-card grid grid-cols-1 gap-3 p-4 lg:grid-cols-12">
           <div className="relative lg:col-span-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -345,30 +352,27 @@ export function WatchlistPage() {
             }
           />
         ) : viewMode === 'table' ? (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]">
+          <div className="wra-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]">
+                <thead className="wra-table-head">
                   <tr>
-                    <th className="px-4 py-3">Label &amp; Wallet</th>
-                    <th className="px-4 py-3">Network</th>
-                    <th className="px-4 py-3">Risk Score</th>
-                    <th className="px-4 py-3">Risk Category</th>
-                    <th className="px-4 py-3">Analyses</th>
-                    <th className="px-4 py-3">Last Analyzed</th>
-                    <th className="px-4 py-3">Date Added</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3.5">Label &amp; Wallet</th>
+                    <th className="px-4 py-3.5">Network</th>
+                    <th className="px-4 py-3.5">Risk Score</th>
+                    <th className="px-4 py-3.5">Risk Category</th>
+                    <th className="px-4 py-3.5">Analyses</th>
+                    <th className="px-4 py-3.5">Last Analyzed</th>
+                    <th className="px-4 py-3.5">Date Added</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-[#263449]">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-[#1E2D47]">
                   {filteredItems.map((entry) => {
                     const net = getNetworkMeta(entry.blockchain);
                     return (
-                      <tr
-                        key={entry.id}
-                        className="transition-colors hover:bg-slate-50 dark:hover:bg-[#111827]/60"
-                      >
+                      <tr key={entry.id} className="wra-table-row">
                         <td className="px-4 py-3.5">
                           <div className="space-y-1">
                             <Link

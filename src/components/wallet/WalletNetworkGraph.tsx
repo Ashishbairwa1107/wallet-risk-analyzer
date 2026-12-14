@@ -95,7 +95,7 @@ export function WalletNetworkGraph({
     if (!containerRef.current) return;
 
     const isDark = theme === 'dark';
-    const labelColor = isDark ? '#E2E8F0' : '#1E293B';
+    const labelColor = isDark ? '#F1F5F9' : '#0F172A';
     const edgeColor = isDark ? '#475569' : '#94A3B8';
 
     const elements = [
@@ -135,23 +135,27 @@ export function WalletNetworkGraph({
             label: 'data(label)',
             color: labelColor,
             'font-size': '10px',
+            'font-weight': 'bold',
             'font-family': 'Inter, sans-serif',
             'text-valign': 'bottom',
-            'text-margin-y': 6,
+            'text-margin-y': 7,
             'text-wrap': 'ellipsis',
             'text-max-width': '130px',
-            width: 34,
-            height: 34,
-            'border-width': 2,
+            'text-background-color': isDark ? '#070D19' : '#F8FAFC',
+            'text-background-opacity': 0.85,
+            'text-background-padding': '2px',
+            width: 36,
+            height: 36,
+            'border-width': 2.5,
           },
         },
         {
           selector: 'node[role="analyzed"]',
           style: {
-            'background-color': '#38BDF8',
-            'border-color': '#BAE6FD',
-            width: 48,
-            height: 48,
+            'background-color': '#3B82F6',
+            'border-color': '#93C5FD',
+            width: 50,
+            height: 50,
             'font-weight': 'bold',
             'font-size': '11px',
           },
@@ -159,8 +163,8 @@ export function WalletNetworkGraph({
         {
           selector: 'node[role="ordinary"]',
           style: {
-            'background-color': '#14B8A6',
-            'border-color': isDark ? '#263449' : '#99F6E4',
+            'background-color': '#06B6D4',
+            'border-color': isDark ? '#164E63' : '#A5F3FC',
           },
         },
         {
@@ -169,30 +173,30 @@ export function WalletNetworkGraph({
             'background-color': '#EF4444',
             'border-color': '#FCA5A5',
             shape: 'diamond',
-            width: 40,
-            height: 40,
+            width: 42,
+            height: 42,
           },
         },
         {
           selector: 'node:selected',
           style: {
-            'border-width': 4,
-            'border-color': '#F8FAFC',
+            'border-width': 4.5,
+            'border-color': '#F59E0B',
           },
         },
         {
           selector: 'edge',
           style: {
-            width: 2,
+            width: 2.2,
             'line-color': edgeColor,
             'target-arrow-color': edgeColor,
             'target-arrow-shape': 'triangle',
             'curve-style': 'bezier',
             label: 'data(label)',
             'font-size': '9px',
-            color: isDark ? '#94A3B8' : '#64748B',
-            'text-background-color': isDark ? '#0B1120' : '#ffffff',
-            'text-background-opacity': 0.85,
+            color: isDark ? '#CBD5E1' : '#334155',
+            'text-background-color': isDark ? '#070D19' : '#FFFFFF',
+            'text-background-opacity': 0.9,
             'text-background-padding': '2px',
           },
         },
@@ -200,9 +204,9 @@ export function WalletNetworkGraph({
           selector: 'edge[direction="bidirectional"]',
           style: {
             'source-arrow-shape': 'triangle',
-            'source-arrow-color': '#38BDF8',
-            'line-color': '#38BDF8',
-            'target-arrow-color': '#38BDF8',
+            'source-arrow-color': '#3B82F6',
+            'line-color': '#3B82F6',
+            'target-arrow-color': '#3B82F6',
           },
         },
       ],
@@ -267,12 +271,14 @@ export function WalletNetworkGraph({
   const flaggedCount = nodes.filter((n) => n.role === 'flagged').length;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449] lg:flex-row lg:items-center">
+    <div className="wra-card p-6">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47] lg:flex-row lg:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <Network className="h-4 w-4 text-[#38BDF8]" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500/12 text-blue-600 dark:bg-sky-500/15 dark:text-sky-400">
+              <Network className="h-4 w-4" />
+            </span>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Interactive Counterparty Network Graph
             </h2>
           </div>
@@ -373,10 +379,10 @@ export function WalletNetworkGraph({
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-4">
         <div
           ref={containerRef}
-          className="h-[390px] w-full rounded-xl border border-slate-200 bg-slate-50 dark:border-[#263449] dark:bg-[#0B1120] lg:col-span-3"
+          className="h-[390px] w-full rounded-2xl border border-slate-200/90 bg-slate-50/90 dark:border-[#1E2D47] dark:bg-[#070D19] lg:col-span-3"
         />
 
-        <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-[#263449] dark:bg-[#111827]">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/90 p-4 dark:border-[#1E2D47] dark:bg-[#0D1526]">
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
               Selected Node Inspector

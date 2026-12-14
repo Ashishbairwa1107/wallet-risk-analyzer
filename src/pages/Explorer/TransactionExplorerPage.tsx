@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  AlertTriangle,
-  ArrowDownLeft,
-  ArrowUpDown,
-  ArrowUpRight,
-  ExternalLink,
-  Search,
-  SearchCheck,
-  ShieldAlert,
-} from 'lucide-react';
+import { ArrowLeftRight, AlertTriangle, ArrowDownLeft, ArrowUpDown, ArrowUpRight, ExternalLink, Search, SearchCheck, ShieldAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Pagination } from '@/components/common/Pagination';
 import { CopyButton } from '@/components/common/CopyButton';
 import { TableSkeleton } from '@/components/common/Skeleton';
@@ -125,50 +117,58 @@ export function TransactionExplorerPage() {
       subtitle="Search, filter, and inspect observed transfers across evaluated wallets"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={ArrowLeftRight}
+          badge="Transaction Explorer"
+          title="Observed Blockchain Transfer Explorer"
+          description="Search, filter, and inspect confirmed or failed transfers across evaluated wallets and flagged counterparties."
+          accent="cyan"
+        />
+
         {useDemoMode && (
           <DemoBanner text="DEMO DATA — Transactions shown below originate from illustrative demo profiles and local analyses. Explorer links are disabled for demo hashes." />
         )}
 
         {/* Summary Strip */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+          <div className="rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-cyan-50/80 via-white to-white p-4 shadow-card dark:border-cyan-500/25 dark:from-cyan-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
               Matching Transfers
             </span>
-            <p className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+            <p className="mt-1.5 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-white">
               {filtered.length}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+          <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/80 via-white to-white p-4 shadow-card dark:border-blue-500/25 dark:from-blue-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-sky-300">
               Aggregate Value
             </span>
-            <p className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
+            <p className="mt-1.5 text-2xl font-extrabold text-slate-900 tabular-nums dark:text-white">
               {formatEth(summary.totalEth, 2)}{' '}
               <span className="text-xs font-medium text-slate-500">ETH</span>
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+          <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/80 via-white to-white p-4 shadow-card dark:border-emerald-500/25 dark:from-emerald-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
               Direction Split
             </span>
-            <p className="mt-1.5 text-lg font-bold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
-              <span className="text-[#22C55E]">{summary.incomingCount} in</span> /{' '}
-              <span className="text-[#F59E0B]">{summary.outgoingCount} out</span>
+            <p className="mt-1.5 text-lg font-extrabold text-slate-900 tabular-nums dark:text-white">
+              <span className="text-emerald-600 dark:text-emerald-400">{summary.incomingCount} in</span> /{' '}
+              <span className="text-amber-600 dark:text-amber-400">{summary.outgoingCount} out</span>
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
+          <div className="rounded-2xl border border-red-200/80 bg-gradient-to-br from-red-50/80 via-white to-white p-4 shadow-card dark:border-red-500/25 dark:from-red-950/30 dark:via-[#131E34] dark:to-[#131E34]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-red-700 dark:text-red-300">
               Flagged Interactions
             </span>
-            <p className="mt-1.5 text-2xl font-bold text-[#EF4444] tabular-nums">
+            <p className="mt-1.5 text-2xl font-extrabold text-red-600 tabular-nums dark:text-red-400">
               {summary.flaggedCount}
             </p>
           </div>
         </div>
 
         {/* Search & Filters */}
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033] lg:grid-cols-12">
+        <div className="wra-card grid grid-cols-1 gap-3 p-4 lg:grid-cols-12">
           <div className="relative lg:col-span-5">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -273,10 +273,10 @@ export function TransactionExplorerPage() {
           />
         ) : (
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-            <div className="rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033] xl:col-span-8">
+            <div className="wra-card overflow-hidden xl:col-span-8">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]">
+                  <thead className="wra-table-head">
                     <tr>
                       <th className="px-4 py-3">Tx Hash</th>
                       <th className="px-4 py-3">
@@ -324,8 +324,8 @@ export function TransactionExplorerPage() {
                           onClick={() => setSelectedTx(tx)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-[#38BDF8]/10'
-                              : 'hover:bg-slate-50 dark:hover:bg-[#111827]/50'
+                              ? 'bg-cyan-50/90 dark:bg-cyan-500/12'
+                              : 'wra-table-row'
                           }`}
                         >
                           <td className="px-4 py-3 font-mono text-slate-900 dark:text-[#F8FAFC]">

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Bell, Lock, Palette, RotateCcw, Save, Sliders, User } from 'lucide-react';
+import { Bell, Lock, Palette, RotateCcw, Save, Settings, Sliders, User } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { BlockchainSelector } from '@/components/wallet/BlockchainSelector';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
@@ -96,11 +97,16 @@ export function SettingsPage() {
       subtitle="Manage profile preferences, theme, configurable risk thresholds, and data mode"
     >
       <div className="mx-auto max-w-4xl space-y-6">
+        <ModuleHeader
+          icon={Settings}
+          badge="Workspace Settings"
+          title="Profile, Theme, Thresholds & Alert Preferences"
+          description="Configure your researcher profile, light/dark theme, risk classification cutoffs, and notification triggers."
+          accent="blue"
+        />
+
         {/* Profile Settings */}
-        <form
-          onSubmit={handleSaveProfile}
-          className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]"
-        >
+        <form onSubmit={handleSaveProfile} className="wra-card p-6">
           <div className="flex items-center gap-2 border-b border-slate-200 pb-3 dark:border-[#263449]">
             <User className="h-4 w-4 text-[#38BDF8]" />
             <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">

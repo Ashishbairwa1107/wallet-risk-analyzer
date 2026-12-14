@@ -137,7 +137,7 @@ export function FundFlowGraph({
     if (!containerRef.current) return;
 
     const isDark = theme === 'dark';
-    const labelColor = isDark ? '#E2E8F0' : '#0F172A';
+    const labelColor = isDark ? '#F1F5F9' : '#0F172A';
     const defaultEdgeColor = isDark ? '#64748B' : '#94A3B8';
 
     const elements = [
@@ -191,25 +191,29 @@ export function FundFlowGraph({
             label: 'data(label)',
             color: labelColor,
             'font-size': '10px',
+            'font-weight': 'bold',
             'font-family': 'Inter, sans-serif',
             'text-valign': 'bottom',
-            'text-margin-y': 6,
+            'text-margin-y': 7,
             'text-wrap': 'ellipsis',
             'text-max-width': '150px',
-            width: 34,
-            height: 34,
+            'text-background-color': isDark ? '#070D19' : '#F8FAFC',
+            'text-background-opacity': 0.85,
+            'text-background-padding': '2px',
+            width: 36,
+            height: 36,
             'border-width': 2.5,
-            'background-color': '#14B8A6',
-            'border-color': isDark ? '#263449' : '#99F6E4',
+            'background-color': '#06B6D4',
+            'border-color': isDark ? '#164E63' : '#A5F3FC',
           },
         },
         {
           selector: 'node[role="source"]',
           style: {
-            'background-color': '#38BDF8',
-            'border-color': '#BAE6FD',
-            width: 48,
-            height: 48,
+            'background-color': '#F97316',
+            'border-color': '#FED7AA',
+            width: 50,
+            height: 50,
             'font-weight': 'bold',
             'font-size': '11px',
           },
@@ -219,16 +223,16 @@ export function FundFlowGraph({
           style: {
             'background-color': '#10B981',
             'border-color': '#A7F3D0',
-            width: 44,
-            height: 44,
+            width: 46,
+            height: 46,
             'font-weight': 'bold',
           },
         },
         {
           selector: 'node[role="intermediate"]',
           style: {
-            'background-color': '#6366F1',
-            'border-color': '#C7D2FE',
+            'background-color': '#8B5CF6',
+            'border-color': '#DDD6FE',
           },
         },
         {
@@ -263,20 +267,20 @@ export function FundFlowGraph({
         {
           selector: 'node.active-selected',
           style: {
-            'border-width': 4.5,
+            'border-width': 5,
             'border-color': isDark ? '#F8FAFC' : '#0F172A',
           },
         },
         {
           selector: 'node.dimmed',
           style: {
-            opacity: 0.3,
+            opacity: 0.28,
           },
         },
         {
           selector: 'edge',
           style: {
-            width: 2,
+            width: 2.2,
             'line-color': defaultEdgeColor,
             'target-arrow-color': defaultEdgeColor,
             'target-arrow-shape': 'triangle',
@@ -285,29 +289,29 @@ export function FundFlowGraph({
             label: 'data(label)',
             'font-size': '9px',
             color: isDark ? '#CBD5E1' : '#334155',
-            'text-background-color': isDark ? '#0B1120' : '#ffffff',
-            'text-background-opacity': 0.88,
+            'text-background-color': isDark ? '#070D19' : '#FFFFFF',
+            'text-background-opacity': 0.9,
             'text-background-padding': '2px',
           },
         },
         {
           selector: 'edge[direction="outgoing"]',
           style: {
-            'line-color': '#38BDF8',
-            'target-arrow-color': '#38BDF8',
+            'line-color': '#F97316',
+            'target-arrow-color': '#F97316',
           },
         },
         {
           selector: 'edge[direction="incoming"]',
           style: {
-            'line-color': '#14B8A6',
-            'target-arrow-color': '#14B8A6',
+            'line-color': '#06B6D4',
+            'target-arrow-color': '#06B6D4',
           },
         },
         {
           selector: 'edge.highlighted-edge',
           style: {
-            width: 4,
+            width: 4.5,
             'line-color': '#F59E0B',
             'target-arrow-color': '#F59E0B',
             'z-index': 99,
@@ -316,7 +320,7 @@ export function FundFlowGraph({
         {
           selector: 'edge.dimmed',
           style: {
-            opacity: 0.22,
+            opacity: 0.2,
           },
         },
       ],
@@ -420,12 +424,14 @@ export function FundFlowGraph({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449] lg:flex-row lg:items-center">
+    <div className="wra-card p-5">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47] lg:flex-row lg:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <Network className="h-4 w-4 text-[#38BDF8]" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/12 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400">
+              <Network className="h-4 w-4" />
+            </span>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Interactive Fund Flow Graph
             </h2>
           </div>
@@ -516,18 +522,18 @@ export function FundFlowGraph({
       </div>
 
       {/* Legend */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-600 dark:text-[#94A3B8]">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-600 dark:text-slate-400">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-[#38BDF8]" /> Source Wallet
+          <span className="h-3 w-3 rounded-full bg-[#F97316]" /> Source Wallet
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-full bg-[#10B981]" /> Destination Wallet
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-[#6366F1]" /> Multi-Hop Intermediate
+          <span className="h-3 w-3 rounded-full bg-[#8B5CF6]" /> Multi-Hop Intermediate
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-[#14B8A6]" /> Direct Counterparty
+          <span className="h-3 w-3 rounded-full bg-[#06B6D4]" /> Direct Counterparty
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rotate-45 border-2 border-[#EF4444] bg-transparent" /> High/Critical Risk Assessed
@@ -536,7 +542,7 @@ export function FundFlowGraph({
           <span className="h-0.5 w-4 bg-[#F59E0B]" /> Highlighted Path / Tx
         </span>
         {hoveredInfo && (
-          <span className="ml-auto rounded border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-800 dark:border-[#263449] dark:bg-[#111827] dark:text-[#F8FAFC]">
+          <span className="ml-auto rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-800 dark:border-[#263654] dark:bg-[#0D1526] dark:text-white">
             {hoveredInfo}
           </span>
         )}
@@ -546,7 +552,7 @@ export function FundFlowGraph({
       <div className="mt-4">
         <div
           ref={containerRef}
-          className="h-[440px] w-full rounded-xl border border-slate-200 bg-slate-50 dark:border-[#263449] dark:bg-[#0B1120]"
+          className="h-[440px] w-full rounded-2xl border border-slate-200/90 bg-slate-50/90 dark:border-[#1E2D47] dark:bg-[#070D19]"
         />
       </div>
 

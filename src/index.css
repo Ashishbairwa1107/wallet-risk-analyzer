@@ -3,13 +3,104 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --bg-canvas: #F3F6FB;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #FFFFFF;
+    --bg-subtle: #F8FAFC;
+    --bg-muted: #EEF2F8;
+    --border-subtle: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --accent-blue: #2563EB;
+    --accent-purple: #7C3AED;
+    --accent-green: #16A34A;
+    --accent-amber: #D97706;
+    --accent-red: #DC2626;
+    --accent-cyan: #0891B2;
+    --accent-pink: #DB2777;
+    --accent-orange: #EA580C;
+    color-scheme: light;
+  }
+
+  .dark {
+    --bg-canvas: #070D19;
+    --bg-surface: #0D1526;
+    --bg-elevated: #131E34;
+    --bg-subtle: #0F172A;
+    --bg-muted: #1A2640;
+    --border-subtle: #1E2D47;
+    --border-strong: #2E4263;
+    --text-primary: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --accent-blue: #38BDF8;
+    --accent-purple: #A78BFA;
+    --accent-green: #22C55E;
+    --accent-amber: #FBBF24;
+    --accent-red: #F87171;
+    --accent-cyan: #22D3EE;
+    --accent-pink: #F472B6;
+    --accent-orange: #FB923C;
+    color-scheme: dark;
+  }
+
   html {
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-[#0B1120] dark:text-[#F8FAFC];
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  h1, h2, h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  .wra-card {
+    @apply rounded-2xl border border-slate-200/90 bg-white shadow-card transition-all duration-200 dark:border-[#1E2D47] dark:bg-[#131E34] dark:shadow-card-dark;
+  }
+
+  .wra-card-hover {
+    @apply wra-card hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-card-hover dark:hover:border-[#32476B];
+  }
+
+  .wra-surface-muted {
+    @apply rounded-xl border border-slate-200/80 bg-slate-50/90 dark:border-[#1E2D47] dark:bg-[#0D1526]/90;
+  }
+
+  .wra-input {
+    @apply w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-[#263654] dark:bg-[#0D1526] dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/20;
+  }
+
+  .wra-select {
+    @apply rounded-xl border border-slate-300/90 bg-white px-3 py-2 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-[#263654] dark:bg-[#0D1526] dark:text-slate-200 dark:focus:border-sky-400 dark:focus:ring-sky-400/20;
+  }
+
+  .wra-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-500/20 transition-all duration-150 hover:from-blue-500 hover:to-cyan-400 hover:shadow-md hover:shadow-blue-500/25 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55;
+  }
+
+  .wra-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-all duration-150 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:border-[#263654] dark:bg-[#0F172A] dark:text-slate-200 dark:hover:border-[#39507A] dark:hover:bg-[#192642] dark:hover:text-white;
+  }
+
+  .wra-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-red-500/20 transition-all duration-150 hover:from-red-500 hover:to-rose-400 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55;
+  }
+
+  .wra-table-head {
+    @apply border-b border-slate-200 bg-slate-50/95 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-[#1E2D47] dark:bg-[#0D1526] dark:text-slate-400;
+  }
+
+  .wra-table-row {
+    @apply transition-colors odd:bg-white even:bg-slate-50/45 hover:bg-blue-50/50 dark:odd:bg-[#131E34] dark:even:bg-[#10192D]/80 dark:hover:bg-sky-500/[0.06];
   }
 }
 
@@ -49,8 +140,8 @@
 
 /* Subtle custom scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -58,9 +149,9 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-300 dark:bg-[#263449] rounded-full;
+  @apply rounded-full bg-slate-300/90 dark:bg-[#263654];
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-400 dark:bg-slate-600;
+  @apply bg-slate-400 dark:bg-[#3A527A];
 }

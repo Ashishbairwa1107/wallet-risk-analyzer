@@ -246,8 +246,9 @@ export function BehavioralTimeline({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysisId, filter, useDemoMode, dataSource, network.symbol, transactions]);
 
-  const gridColor = theme === 'dark' ? '#263449' : '#e2e8f0';
-  const tickColor = theme === 'dark' ? '#94A3B8' : '#64748b';
+  const isDark = theme === 'dark';
+  const gridColor = isDark ? '#1E2D47' : '#E2E8F0';
+  const tickColor = isDark ? '#94A3B8' : '#64748B';
 
   const eventsByBucket = useMemo(() => {
     const map = new Map<string, BehavioralTimelineEvent[]>();
@@ -310,17 +311,17 @@ export function BehavioralTimeline({
 
   return (
     <section
-      className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]"
+      className="wra-card space-y-4 p-6"
       aria-label="Behavioral Timeline"
     >
       {/* Header Row */}
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449] lg:flex-row lg:items-center">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47] lg:flex-row lg:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Behavioral Timeline
             </h2>
-            <span className="rounded-full border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-2.5 py-0.5 text-[11px] font-medium capitalize text-[#0284C7] dark:text-[#38BDF8]">
+            <span className="rounded-full border border-cyan-300/60 bg-cyan-500/12 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-cyan-700 dark:border-cyan-500/30 dark:text-cyan-300">
               {timelineResult.granularity} Intervals
             </span>
             {isDemo && (

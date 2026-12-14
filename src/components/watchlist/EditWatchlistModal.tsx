@@ -55,15 +55,15 @@ export function EditWatchlistModal({ entry, onClose, onSaved }: EditWatchlistMod
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-watchlist-modal-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-[#263449] dark:bg-[#172033]">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4 dark:border-[#263449]">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-[#263654] dark:bg-[#131E34]">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47]">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-lg border border-[#14B8A6]/30 bg-[#14B8A6]/10 p-2 text-[#14B8A6]">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-500/12 p-2 text-emerald-600 dark:border-emerald-500/30 dark:text-emerald-400">
               <Pencil className="h-4 w-4" />
             </div>
             <div>

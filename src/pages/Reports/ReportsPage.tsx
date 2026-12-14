@@ -13,6 +13,7 @@ import { RiskBadge } from '@/components/common/RiskBadge';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { CopyButton } from '@/components/common/CopyButton';
 import { TableSkeleton } from '@/components/common/Skeleton';
 import { useSettings } from '@/context/SettingsContext';
@@ -110,12 +111,20 @@ export function ReportsPage() {
       subtitle="Generate, filter, and export audit-ready PDF risk assessment reports"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={FileText}
+          badge="Audit PDF Reports"
+          title="Exportable Risk Assessment Reports"
+          description="Generate, preview, and download structured PDF risk reports with transaction summaries and research disclaimers."
+          accent="cyan"
+        />
+
         {useDemoMode && (
           <DemoBanner text="DEMO DATA — Exported PDFs include an explicit illustrative demo banner and academic research disclaimer." />
         )}
 
         {/* PDF Structure Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]">
+        <div className="wra-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-[#38BDF8]" />
@@ -185,25 +194,22 @@ export function ReportsPage() {
             description="Adjust your search filter or run a wallet analysis first to generate downloadable PDF reports."
           />
         ) : (
-          <div className="rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]">
+          <div className="wra-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]">
+                <thead className="wra-table-head">
                   <tr>
-                    <th className="px-4 py-3">Report Name</th>
-                    <th className="px-4 py-3">Wallet Address</th>
-                    <th className="px-4 py-3">Source</th>
-                    <th className="px-4 py-3">Analysis Date</th>
-                    <th className="px-4 py-3">Risk Category</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3.5">Report Name</th>
+                    <th className="px-4 py-3.5">Wallet Address</th>
+                    <th className="px-4 py-3.5">Source</th>
+                    <th className="px-4 py-3.5">Analysis Date</th>
+                    <th className="px-4 py-3.5">Risk Category</th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-[#263449]">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-[#1E2D47]">
                   {filtered.map((report) => (
-                    <tr
-                      key={report.reportId}
-                      className="transition-colors hover:bg-slate-50 dark:hover:bg-[#111827]/50"
-                    >
+                    <tr key={report.reportId} className="wra-table-row">
                       <td className="px-4 py-3 font-medium text-slate-900 dark:text-[#F8FAFC]">
                         {report.reportName}
                       </td>

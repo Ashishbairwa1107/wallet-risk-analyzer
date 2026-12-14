@@ -7,6 +7,7 @@ import { BlockchainSelector } from '@/components/wallet/BlockchainSelector';
 import { ANALYSIS_STAGES, LoadingAnalysis } from '@/components/wallet/LoadingAnalysis';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
@@ -135,21 +136,29 @@ export function AnalyzeWalletPage() {
       subtitle="Submit a public blockchain wallet address to inspect transaction patterns and potential risk indicators"
     >
       <div className="mx-auto max-w-4xl space-y-6">
+        <ModuleHeader
+          icon={SearchCheck}
+          badge="Wallet Risk Analysis"
+          title="Behavioral & ML Wallet Risk Scanner"
+          description="Submit any public EVM address to extract transfer cadence, counterparty topology, and machine learning risk indicators."
+          accent="blue"
+        />
+
         {useDemoMode && (
           <DemoBanner text="DEMO DATA MODE — No live backend API is active. Analyses will display clearly labelled illustrative results." />
         )}
 
         {/* Source Mode Selector */}
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033] sm:flex-row sm:items-center">
+        <div className="wra-card flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-[#38BDF8]/10 p-2 text-[#38BDF8]">
+            <div className="rounded-xl bg-blue-500/12 p-2.5 text-blue-600 dark:bg-sky-500/15 dark:text-sky-400">
               <Database className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-slate-900 dark:text-[#F8FAFC]">
+              <p className="text-xs font-bold text-slate-900 dark:text-white">
                 Analysis Data Source
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {apiReady
                   ? 'Backend endpoint configured via VITE_API_BASE_URL.'
                   : 'VITE_API_BASE_URL not configured — Demo Mode is recommended.'}
@@ -157,14 +166,14 @@ export function AnalyzeWalletPage() {
             </div>
           </div>
 
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs dark:border-[#263449] dark:bg-[#111827]">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs dark:border-[#263654] dark:bg-[#0D1526]">
             <button
               type="button"
               onClick={() => setUseDemoMode(true)}
-              className={`rounded-md px-3 py-1.5 font-medium transition ${
+              className={`rounded-lg px-3 py-1.5 font-semibold transition ${
                 useDemoMode
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-[#172033] dark:text-[#38BDF8]'
-                  : 'text-slate-600 dark:text-[#94A3B8]'
+                  ? 'bg-white text-blue-600 shadow-sm dark:bg-[#131E34] dark:text-sky-400'
+                  : 'text-slate-600 dark:text-slate-400'
               }`}
             >
               Demo Mode
@@ -172,10 +181,10 @@ export function AnalyzeWalletPage() {
             <button
               type="button"
               onClick={() => setUseDemoMode(false)}
-              className={`rounded-md px-3 py-1.5 font-medium transition ${
+              className={`rounded-lg px-3 py-1.5 font-semibold transition ${
                 !useDemoMode
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-[#172033] dark:text-[#14B8A6]'
-                  : 'text-slate-600 dark:text-[#94A3B8]'
+                  ? 'bg-white text-emerald-600 shadow-sm dark:bg-[#131E34] dark:text-emerald-400'
+                  : 'text-slate-600 dark:text-slate-400'
               }`}
             >
               Backend API
@@ -184,14 +193,11 @@ export function AnalyzeWalletPage() {
         </div>
 
         {/* Input Form Card */}
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]"
-        >
-          <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+        <form onSubmit={handleSubmit} className="wra-card p-6">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Wallet Analysis Parameters
           </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-[#94A3B8]">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Enter a valid 42-character EVM public address starting with 0x.
           </p>
 
@@ -221,11 +227,7 @@ export function AnalyzeWalletPage() {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button
-              type="submit"
-              disabled={analyzing}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#38BDF8] px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-300 disabled:opacity-60"
-            >
+            <button type="submit" disabled={analyzing} className="wra-btn-primary px-5 py-2.5 text-sm">
               <SearchCheck className="h-4 w-4" />
               {analyzing ? 'Analyzing...' : 'Analyze Wallet'}
             </button>
@@ -234,9 +236,9 @@ export function AnalyzeWalletPage() {
               type="button"
               disabled={analyzing}
               onClick={() => handleLoadSample(PRIMARY_DEMO_WALLET)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-slate-100 disabled:opacity-60 dark:border-[#263449] dark:bg-[#111827] dark:text-[#F8FAFC] dark:hover:bg-[#1e293b]"
+              className="wra-btn-secondary px-4 py-2.5 text-sm"
             >
-              <Sparkles className="h-4 w-4 text-[#38BDF8]" />
+              <Sparkles className="h-4 w-4 text-blue-600 dark:text-sky-400" />
               Sample Wallet
             </button>
 
@@ -244,9 +246,9 @@ export function AnalyzeWalletPage() {
               type="button"
               disabled={analyzing}
               onClick={() => setWatchlistModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:border-[#38BDF8] hover:text-[#0284C7] disabled:opacity-60 dark:border-[#263449] dark:bg-[#111827] dark:text-[#F8FAFC] dark:hover:text-[#38BDF8]"
+              className="wra-btn-secondary px-4 py-2.5 text-sm"
             >
-              <BookmarkPlus className="h-4 w-4 text-[#14B8A6]" />
+              <BookmarkPlus className="h-4 w-4 text-emerald-500" />
               Add to Watchlist
             </button>
           </div>
@@ -269,38 +271,46 @@ export function AnalyzeWalletPage() {
         )}
 
         {/* Quick Sample Wallet Cards */}
-        <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+        <div className="wra-card p-6">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
             Illustrative Sample Wallets (For Testing)
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Select any sample profile below to inspect how different behavioral patterns render in
             the result dashboard.
           </p>
 
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-            {SAMPLE_PRESETS.map((preset) => (
-              <button
-                key={preset.address}
-                type="button"
-                disabled={analyzing}
-                onClick={() => handleLoadSample(preset.address)}
-                className="flex flex-col items-start rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-left transition hover:border-[#38BDF8] dark:border-[#263449] dark:bg-[#111827]"
-              >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-[#F8FAFC]">
-                    {preset.label}
+            {SAMPLE_PRESETS.map((preset, idx) => {
+              const cardTint =
+                idx === 0
+                  ? 'border-red-200/80 bg-gradient-to-br from-red-50/70 to-white hover:border-red-400 dark:border-red-500/25 dark:from-red-950/25 dark:to-[#0D1526]'
+                  : idx === 1
+                    ? 'border-amber-200/80 bg-gradient-to-br from-amber-50/70 to-white hover:border-amber-400 dark:border-amber-500/25 dark:from-amber-950/25 dark:to-[#0D1526]'
+                    : 'border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 to-white hover:border-emerald-400 dark:border-emerald-500/25 dark:from-emerald-950/25 dark:to-[#0D1526]';
+              return (
+                <button
+                  key={preset.address}
+                  type="button"
+                  disabled={analyzing}
+                  onClick={() => handleLoadSample(preset.address)}
+                  className={`flex flex-col items-start rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${cardTint}`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      {preset.label}
+                    </span>
+                    <Play className="h-3.5 w-3.5 text-blue-600 dark:text-sky-400" />
+                  </div>
+                  <span className="mt-1.5 font-mono text-[11px] font-semibold text-blue-600 dark:text-sky-400">
+                    {preset.address.slice(0, 10)}...{preset.address.slice(-6)}
                   </span>
-                  <Play className="h-3.5 w-3.5 text-[#38BDF8]" />
-                </div>
-                <span className="mt-1.5 font-mono text-[11px] text-[#38BDF8]">
-                  {preset.address.slice(0, 10)}...{preset.address.slice(-6)}
-                </span>
-                <span className="mt-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                  {preset.note}
-                </span>
-              </button>
-            ))}
+                  <span className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                    {preset.note}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

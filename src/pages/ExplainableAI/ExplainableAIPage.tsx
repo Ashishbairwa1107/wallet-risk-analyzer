@@ -25,6 +25,7 @@ import { CopyButton } from '@/components/common/CopyButton';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Skeleton } from '@/components/common/Skeleton';
 import { XaiFeatureContributionChart } from '@/components/xai/XaiFeatureContributionChart';
 import { XaiComparisonSection } from '@/components/xai/XaiComparisonSection';
@@ -294,19 +295,24 @@ export function ExplainableAIPage() {
       subtitle="Transparent SHAP and model-feature attribution explaining how wallet risk predictions are derived"
     >
       <div className="space-y-6">
+        <ModuleHeader
+          icon={Brain}
+          badge="Explainable AI (XAI)"
+          title="Feature Attribution & Model Decision Transparency"
+          description="Inspect local SHAP contributions, risk-increasing vs risk-reducing signals, and global ML model intelligence."
+          accent="purple"
+        />
+
         {(useDemoMode || explanation?.dataSource === 'demo') && (
           <DemoBanner text="DEMO DATA — Explanations are computed deterministically from sample transactions. Connect backend and trained Scikit-learn ML models for live SHAP explanations." />
         )}
 
         {/* 1. Wallet Analysis Selector & Input Section */}
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-[#263449]">
+        <form onSubmit={handleSubmit} className="wra-card p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3 dark:border-[#1E2D47]">
             <div className="flex items-center gap-2">
-              <Brain className="h-4 w-4 text-[#38BDF8]" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+              <Brain className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 Select Wallet Analysis to Explain
               </h2>
             </div>

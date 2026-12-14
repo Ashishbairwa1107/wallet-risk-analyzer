@@ -97,13 +97,13 @@ export function TransactionTable({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 dark:border-[#263449] lg:flex-row lg:items-center">
+    <div className="wra-card overflow-hidden">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 p-5 dark:border-[#1E2D47] lg:flex-row lg:items-center">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Transaction History
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {filtered.length} matching transaction record{filtered.length === 1 ? '' : 's'}
           </p>
         </div>
@@ -119,7 +119,7 @@ export function TransactionTable({
                 setPage(1);
               }}
               placeholder="Search hash or address..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-[#F8FAFC]"
+              className="wra-input py-1.5 pl-8 pr-3"
             />
           </div>
 
@@ -130,7 +130,7 @@ export function TransactionTable({
               setPage(1);
             }}
             aria-label="Filter by direction"
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-300"
+            className="wra-select py-1.5"
           >
             <option value="all">All Directions</option>
             <option value="incoming">Incoming</option>
@@ -144,7 +144,7 @@ export function TransactionTable({
               setPage(1);
             }}
             aria-label="Filter by status"
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-300"
+            className="wra-select py-1.5"
           >
             <option value="all">All Statuses</option>
             <option value="confirmed">Confirmed</option>
@@ -163,125 +163,124 @@ export function TransactionTable({
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]">
+            <thead className="wra-table-head">
               <tr>
-                <th className="px-4 py-3">Tx Hash</th>
-                <th className="px-4 py-3">
+                <th className="px-4 py-3.5">Tx Hash</th>
+                <th className="px-4 py-3.5">
                   <button
                     type="button"
                     onClick={() => toggleSort('timestamp')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-[#F8FAFC]"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
                   >
-                    Date & Time
+                    Date &amp; Time
                     <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-4 py-3">From</th>
-                <th className="px-4 py-3">To</th>
-                <th className="px-4 py-3">
+                <th className="px-4 py-3.5">From</th>
+                <th className="px-4 py-3.5">To</th>
+                <th className="px-4 py-3.5">
                   <button
                     type="button"
                     onClick={() => toggleSort('valueEth')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-[#F8FAFC]"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
                   >
                     Value
                     <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-4 py-3">Direction</th>
-                <th className="px-4 py-3">
+                <th className="px-4 py-3.5">Direction</th>
+                <th className="px-4 py-3.5">
                   <button
                     type="button"
                     onClick={() => toggleSort('blockNumber')}
-                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-[#F8FAFC]"
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
                   >
                     Block
                     <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Explorer</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-4 py-3.5 text-right">Explorer</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-[#263449]">
+            <tbody className="divide-y divide-slate-200/80 dark:divide-[#1E2D47]">
               {paginated.map((tx) => (
-                <tr
-                  key={tx.hash}
-                  className="transition-colors hover:bg-slate-50/70 dark:hover:bg-[#111827]/50"
-                >
-                  <td className="px-4 py-3 font-mono text-slate-800 dark:text-slate-200">
+                <tr key={tx.hash} className="wra-table-row">
+                  <td className="px-4 py-3.5 font-mono text-slate-800 dark:text-slate-200">
                     <div className="flex items-center gap-1.5">
-                      <span>{shortenAddress(tx.hash, 8, 6)}</span>
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] dark:bg-[#0D1526]">
+                        {shortenAddress(tx.hash, 8, 6)}
+                      </span>
                       <button
                         type="button"
                         onClick={() => handleCopy(tx.hash)}
                         title="Copy transaction hash"
-                        className="rounded p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-[#263449] dark:hover:text-slate-200"
+                        className="rounded-md p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-[#1E2D47] dark:hover:text-slate-200"
                       >
                         {copiedHash === tx.hash ? (
-                          <Check className="h-3 w-3 text-[#22C55E]" />
+                          <Check className="h-3 w-3 text-emerald-500" />
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}
                       </button>
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-[#94A3B8]">
+                  <td className="whitespace-nowrap px-4 py-3.5 text-slate-600 dark:text-slate-400">
                     {formatDateTime(tx.timestamp)}
                   </td>
-                  <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-3.5 font-mono text-slate-700 dark:text-slate-300">
                     {shortenAddress(tx.from, 6, 4)}
                   </td>
-                  <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-3.5 font-mono text-slate-700 dark:text-slate-300">
                     <div className="flex items-center gap-1.5">
                       <span>{shortenAddress(tx.to, 6, 4)}</span>
                       {tx.to && (
                         <Link
                           to={`/contracts?address=${encodeURIComponent(tx.to)}&chain=${chain}`}
                           title="Inspect recipient address as Smart Contract"
-                          className="rounded p-0.5 text-slate-400 hover:bg-slate-200/60 hover:text-[#38BDF8] dark:hover:bg-[#263449]"
+                          className="rounded p-0.5 text-slate-400 transition hover:bg-slate-200/60 hover:text-blue-600 dark:hover:bg-[#1E2D47] dark:hover:text-sky-400"
                         >
-                          <FileCode2 className="h-3 w-3" />
+                          <FileCode2 className="h-3.5 w-3.5" />
                         </Link>
                       )}
                       {tx.flaggedCounterparty && (
-                        <span className="rounded bg-red-500/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-red-500">
+                        <span className="rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 font-sans text-[10px] font-semibold text-red-600 dark:text-red-400">
                           Flagged
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900 tabular-nums dark:text-[#F8FAFC]">
-                    {formatEth(tx.valueEth)} {network.symbol}
+                  <td className="whitespace-nowrap px-4 py-3.5 font-bold text-slate-900 tabular-nums dark:text-white">
+                    {formatEth(tx.valueEth)} <span className="text-[11px] font-medium text-slate-500">{network.symbol}</span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     {tx.direction === 'incoming' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                         <ArrowDownLeft className="h-3 w-3" />
                         Incoming
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-600 dark:text-amber-400">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                         <ArrowUpRight className="h-3 w-3" />
                         Outgoing
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 font-mono text-slate-600 tabular-nums dark:text-[#94A3B8]">
+                  <td className="px-4 py-3.5 font-mono text-slate-600 tabular-nums dark:text-slate-400">
                     #{tx.blockNumber.toLocaleString()}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                         tx.status === 'confirmed'
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-red-500/10 text-red-500'
+                          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                          : 'border-red-500/25 bg-red-500/10 text-red-600 dark:text-red-400'
                       }`}
                     >
                       {tx.status === 'confirmed' ? 'Confirmed' : 'Failed'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3.5 text-right">
                     {isDemo ? (
                       <span
                         title="Illustrative demo hash — external explorer disabled in Demo Mode"
@@ -295,7 +294,7 @@ export function TransactionTable({
                         target="_blank"
                         rel="noopener noreferrer"
                         title={`View on ${network.name} Explorer`}
-                        className="inline-flex items-center gap-1 text-[#38BDF8] hover:underline"
+                        className="inline-flex items-center gap-1 text-blue-600 transition hover:text-blue-500 dark:text-sky-400"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>

@@ -17,6 +17,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { CopyButton } from '@/components/common/CopyButton';
 import { RiskBadge } from '@/components/common/RiskBadge';
+import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Skeleton } from '@/components/common/Skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
@@ -231,8 +232,16 @@ export function NotificationsPage() {
       subtitle="Stay informed on completed wallet analyses, high-risk indicators, and generated PDF reports"
     >
       <div className="mx-auto max-w-5xl space-y-6">
+        <ModuleHeader
+          icon={Bell}
+          badge="Notification Center"
+          title="Alerts, Risk Signals & Report Events"
+          description="Stay informed on completed wallet analyses, high-risk indicators, smart contract alerts, and generated PDF reports."
+          accent="amber"
+        />
+
         {/* Top Action & Filter Bar */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#263449] dark:bg-[#172033]">
+        <div className="wra-card p-4">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             {/* Status Filter Tabs */}
             <div className="flex flex-wrap items-center gap-2">
@@ -371,10 +380,10 @@ export function NotificationsPage() {
                       handleOpenNotification(notification);
                     }
                   }}
-                  className={`group cursor-pointer rounded-xl border p-4 transition-all hover:border-[#38BDF8]/60 ${
+                  className={`group cursor-pointer rounded-2xl border p-4 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400/70 hover:shadow-card-hover dark:shadow-card-dark ${
                     !notification.isRead
-                      ? 'border-[#38BDF8]/40 bg-[#38BDF8]/[0.05] dark:border-[#38BDF8]/40 dark:bg-[#172033]'
-                      : 'border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]/80'
+                      ? 'border-l-4 border-l-amber-500 border-amber-200/80 bg-gradient-to-r from-amber-50/60 via-white to-white dark:border-amber-500/35 dark:border-l-amber-400 dark:from-amber-950/20 dark:via-[#131E34] dark:to-[#131E34]'
+                      : 'border-slate-200/90 bg-white dark:border-[#1E2D47] dark:bg-[#131E34]/90'
                   }`}
                 >
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">

@@ -83,17 +83,18 @@ export function XaiFeatureContributionChart({
     return filtered.slice(0, 10);
   }, [contributions, filterMode]);
 
-  const gridColor = theme === 'dark' ? '#263449' : '#e2e8f0';
-  const tickColor = theme === 'dark' ? '#94A3B8' : '#64748b';
+  const isDark = theme === 'dark';
+  const gridColor = isDark ? '#1E2D47' : '#E2E8F0';
+  const tickColor = isDark ? '#94A3B8' : '#64748B';
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 dark:border-[#263449] sm:flex-row sm:items-center">
+    <div className="wra-card p-6">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-[#1E2D47] sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
             Top Feature Contributions (Local Explanation)
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Positive bars push toward{' '}
             <strong className="text-slate-700 dark:text-slate-200">
               {explainedClass !== undefined && explainedClass !== null ? String(explainedClass) : 'target risk'}
@@ -102,8 +103,8 @@ export function XaiFeatureContributionChart({
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs dark:border-[#263449] dark:bg-[#111827]">
-          <SlidersHorizontal className="ml-1.5 h-3.5 w-3.5 text-slate-400" />
+        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs dark:border-[#263654] dark:bg-[#0D1526]">
+          <SlidersHorizontal className="ml-1.5 h-3.5 w-3.5 text-purple-500 dark:text-purple-400" />
           {(
             [
               { id: 'all', label: 'All Features' },
@@ -115,10 +116,10 @@ export function XaiFeatureContributionChart({
               key={tab.id}
               type="button"
               onClick={() => setFilterMode(tab.id)}
-              className={`rounded-md px-2.5 py-1 font-medium transition ${
+              className={`rounded-lg px-2.5 py-1 font-semibold transition ${
                 filterMode === tab.id
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-[#172033] dark:text-[#38BDF8]'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]'
+                  ? 'bg-white text-purple-700 shadow-sm dark:bg-[#131E34] dark:text-purple-300'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               {tab.label}
