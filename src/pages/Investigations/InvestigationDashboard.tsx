@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Briefcase, Plus, RefreshCw, Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Briefcase, Filter, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { InvestigationStats } from '@/components/investigations/InvestigationStats';
 import { InvestigationTable } from '@/components/investigations/InvestigationTable';
@@ -19,13 +19,16 @@ import {
   InvestigationStats as InvestigationStatsData,
 } from '@/types/investigation';
 
-const STATUS_OPTIONS: Array<'All' | CaseStatus> = [
-  'All',
-  'Open',
-  'In Progress',
-  'Under Review',
-  'Closed',
-  'Archived',
+type StatusFilter = 'All' | 'Active' | CaseStatus;
+
+const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
+  { value: 'All', label: 'All Statuses' },
+  { value: 'Active', label: 'Active (Open & In Progress)' },
+  { value: 'Open', label: 'Open' },
+  { value: 'In Progress', label: 'In Progress' },
+  { value: 'Under Review', label: 'Under Review' },
+  { value: 'Closed', label: 'Closed' },
+  { value: 'Archived', label: 'Archived' },
 ];
 
 const PRIORITY_OPTIONS: Array<'All' | CasePriority> = [
@@ -35,6 +38,69 @@ const PRIORITY_OPTIONS: Array<'All' | CasePriority> = [
   'High',
   'Critical',
 ];
+
+function parseStatusParam(raw: string | null): { value: StatusFilter; valid: boolean } {
+  if (!raw) return { value: 'All', valid: true };
+  switch (raw.trim().toLowerCase()) {
+    case 'all':
+      return { value: 'All', valid: true };
+    case 'active':
+      return { value: 'Active', valid: true };
+    case 'open':
+      return { value: 'Open', valid: true };
+    case 'in-progress':
+    case 'in progress':
+    case 'in_progress':
+      return { value: 'In Progress', valid: true };
+    case 'under-review':
+    case 'under review':
+    case 'under_review':
+      return { value: 'Under Review', valid: true };
+    case 'closed':
+      return { value: 'Closed', valid: true };
+    case 'archived':
+      return { value: 'Archived', valid: true };
+    default:
+      return { value: 'All', valid: false };
+  }
+}
+
+function statusFilterToParam(status: StatusFilter): string | null {
+  switch (status) {
+    case 'Active':
+      return 'active';
+    case 'Open':
+      return 'open';
+    case 'In Progress':
+      return 'in-progress';
+    case 'Under Review':
+      return 'under-review';
+    case 'Closed':
+      return 'closed';
+    case 'Archived':
+      return 'archived';
+    default:
+      return null;
+  }
+}
+
+function parsePriorityParam(raw: string | null): { value: 'All' | CasePriority; valid: boolean } {
+  if (!raw) return { value: 'All', valid: true };
+  switch (raw.trim().toLowerCase()) {
+    case 'all':
+      return { value: 'All', valid: true };
+    case 'low':
+      return { value: 'Low', valid: true };
+    case 'medium':
+      return { value: 'Medium', valid: true };
+    case 'high':
+      return { value: 'High', valid: true };
+    case 'critical':
+      return { value: 'Critical', valid: true };
+    default:
+      return { value: 'All', valid: false };
+  }
+}
 
 const EMPTY_STATS: InvestigationStatsData = {
   totalCases: 0,
@@ -49,6 +115,7 @@ const EMPTY_STATS: InvestigationStatsData = {
 export function InvestigationDashboard() {
   const { useDemoMode, setUseDemoMode } = useSettings();
   const { isAuthenticated } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [items, setItems] = useState<InvestigationListItem[]>([]);
   const [stats, setStats] = useState<InvestigationStatsData>(EMPTY_STATS);
@@ -56,14 +123,39 @@ export function InvestigationDashboard() {
   const [page, setPage] = useState(1);
   const limit = 10;
 
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | CaseStatus>('All');
-  const [priorityFilter, setPriorityFilter] = useState<'All' | CasePriority>('All');
+  const [searchInput, setSearchInput] = useState(() => searchParams.get('search') ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState(() => (searchParams.get('search') ?? '').trim());
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(
+    () => parseStatusParam(searchParams.get('status')).value
+  );
+  const [priorityFilter, setPriorityFilter] = useState<'All' | CasePriority>(
+    () => parsePriorityParam(searchParams.get('priority')).value
+  );
   const [sortOption, setSortOption] = useState<'updatedAt:desc' | 'createdAt:desc' | 'createdAt:asc' | 'updatedAt:asc'>('updatedAt:desc');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const rawStatus = searchParams.get('status');
+    const rawPriority = searchParams.get('priority');
+    const statusParsed = parseStatusParam(rawStatus);
+    const priorityParsed = parsePriorityParam(rawPriority);
+
+    setStatusFilter(statusParsed.value);
+    setPriorityFilter(priorityParsed.value);
+    setPage(1);
+
+    if (
+      (rawStatus !== null && !statusParsed.valid) ||
+      (rawPriority !== null && !priorityParsed.valid)
+    ) {
+      const next = new URLSearchParams(searchParams);
+      if (rawStatus !== null && !statusParsed.valid) next.delete('status');
+      if (rawPriority !== null && !priorityParsed.valid) next.delete('priority');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -73,26 +165,85 @@ export function InvestigationDashboard() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  const updateStatusFilter = (nextStatus: StatusFilter) => {
+    setStatusFilter(nextStatus);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    const paramVal = statusFilterToParam(nextStatus);
+    if (paramVal) next.set('status', paramVal);
+    else next.delete('status');
+    setSearchParams(next);
+  };
+
+  const updatePriorityFilter = (nextPriority: 'All' | CasePriority) => {
+    setPriorityFilter(nextPriority);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (nextPriority === 'All') next.delete('priority');
+    else next.set('priority', nextPriority.toLowerCase());
+    setSearchParams(next);
+  };
+
   const loadCases = async () => {
     setLoading(true);
     setError(null);
     try {
       const [sortBy, order] = sortOption.split(':') as ['createdAt' | 'updatedAt', 'asc' | 'desc'];
-      const res = await listInvestigationCases(
-        {
-          search: debouncedSearch || undefined,
-          status: statusFilter !== 'All' ? statusFilter : undefined,
-          priority: priorityFilter !== 'All' ? priorityFilter : undefined,
-          sortBy,
-          order,
-          page,
-          limit,
-        },
-        { useDemoMode }
-      );
-      setItems(res.items || []);
-      setStats(res.stats || EMPTY_STATS);
-      setTotal(res.total || 0);
+      if (statusFilter === 'Active') {
+        const [openRes, inProgressRes] = await Promise.all([
+          listInvestigationCases(
+            {
+              search: debouncedSearch || undefined,
+              status: 'Open',
+              priority: priorityFilter !== 'All' ? priorityFilter : undefined,
+              sortBy,
+              order,
+              page: 1,
+              limit: 100,
+            },
+            { useDemoMode }
+          ),
+          listInvestigationCases(
+            {
+              search: debouncedSearch || undefined,
+              status: 'In Progress',
+              priority: priorityFilter !== 'All' ? priorityFilter : undefined,
+              sortBy,
+              order,
+              page: 1,
+              limit: 100,
+            },
+            { useDemoMode }
+          ),
+        ]);
+        const combined = [...(openRes.items || []), ...(inProgressRes.items || [])].sort(
+          (a, b) => {
+            const diff =
+              new Date(a[sortBy]).getTime() - new Date(b[sortBy]).getTime();
+            return order === 'asc' ? diff : -diff;
+          }
+        );
+        const start = (page - 1) * limit;
+        setItems(combined.slice(start, start + limit));
+        setStats(openRes.stats || inProgressRes.stats || EMPTY_STATS);
+        setTotal(combined.length);
+      } else {
+        const res = await listInvestigationCases(
+          {
+            search: debouncedSearch || undefined,
+            status: statusFilter !== 'All' ? statusFilter : undefined,
+            priority: priorityFilter !== 'All' ? priorityFilter : undefined,
+            sortBy,
+            order,
+            page,
+            limit,
+          },
+          { useDemoMode }
+        );
+        setItems(res.items || []);
+        setStats(res.stats || EMPTY_STATS);
+        setTotal(res.total || 0);
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to load investigation cases from MongoDB.'
@@ -117,6 +268,11 @@ export function InvestigationDashboard() {
     setPriorityFilter('All');
     setSortOption('updatedAt:desc');
     setPage(1);
+    const next = new URLSearchParams(searchParams);
+    next.delete('status');
+    next.delete('priority');
+    next.delete('search');
+    setSearchParams(next);
   };
 
   return (
@@ -186,26 +342,20 @@ export function InvestigationDashboard() {
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as 'All' | CaseStatus);
-                setPage(1);
-              }}
+              onChange={(e) => updateStatusFilter(e.target.value as StatusFilter)}
               aria-label="Filter by status"
               className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
             >
               {STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s === 'All' ? 'All Statuses' : s}
+                <option key={s.value} value={s.value}>
+                  {s.label}
                 </option>
               ))}
             </select>
 
             <select
               value={priorityFilter}
-              onChange={(e) => {
-                setPriorityFilter(e.target.value as 'All' | CasePriority);
-                setPage(1);
-              }}
+              onChange={(e) => updatePriorityFilter(e.target.value as 'All' | CasePriority)}
               aria-label="Filter by priority"
               className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
             >
@@ -248,6 +398,26 @@ export function InvestigationDashboard() {
             )}
           </div>
         </div>
+
+        {statusFilter === 'Active' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-pink-200/80 bg-pink-50/70 px-4 py-2.5 text-xs dark:border-pink-500/30 dark:bg-pink-500/10">
+            <div className="flex items-center gap-2 font-medium text-pink-800 dark:text-pink-200">
+              <Filter className="h-3.5 w-3.5" />
+              <span>
+                Showing <strong>Active Cases</strong> (Open &amp; In Progress · {total}{' '}
+                {total === 1 ? 'case' : 'cases'})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 rounded-lg border border-pink-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-pink-700 transition hover:bg-pink-50 dark:border-pink-500/30 dark:bg-[#0D1526] dark:text-pink-300"
+            >
+              <X className="h-3 w-3" />
+              Show All Cases
+            </button>
+          </div>
+        )}
 
         {/* Cases List */}
         {error ? (

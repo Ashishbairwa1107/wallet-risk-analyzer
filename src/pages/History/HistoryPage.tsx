@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Calendar, Eye, History, Plus, Search, Trash2, UserCheck } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Calendar, Eye, Filter, History, Plus, Search, Trash2, UserCheck, X } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
@@ -18,20 +18,109 @@ import { formatDateTime, shortenAddress } from '@/utils/formatters';
 import { getNetworkMeta } from '@/utils/validators';
 import { toast } from 'sonner';
 
+type HistoryRiskFilter = 'All' | RiskCategory | 'HighCritical';
+
+const RISK_FILTER_LABELS: Record<HistoryRiskFilter, string> = {
+  All: 'All Categories',
+  Low: 'Low Risk',
+  Medium: 'Medium Risk',
+  HighCritical: 'High & Critical Risk',
+  High: 'High Risk Only',
+  Critical: 'Critical Risk Only',
+};
+
+function parseRiskParam(raw: string | null): { filter: HistoryRiskFilter; valid: boolean } {
+  if (!raw) return { filter: 'All', valid: true };
+  switch (raw.trim().toLowerCase()) {
+    case 'all':
+      return { filter: 'All', valid: true };
+    case 'low':
+      return { filter: 'Low', valid: true };
+    case 'medium':
+      return { filter: 'Medium', valid: true };
+    case 'high':
+      return { filter: 'HighCritical', valid: true };
+    case 'high-only':
+      return { filter: 'High', valid: true };
+    case 'critical':
+      return { filter: 'Critical', valid: true };
+    default:
+      return { filter: 'All', valid: false };
+  }
+}
+
+function riskFilterToParam(filter: HistoryRiskFilter): string | null {
+  switch (filter) {
+    case 'Low':
+      return 'low';
+    case 'Medium':
+      return 'medium';
+    case 'HighCritical':
+      return 'high';
+    case 'High':
+      return 'high-only';
+    case 'Critical':
+      return 'critical';
+    default:
+      return null;
+  }
+}
+
 export function HistoryPage() {
   const { useDemoMode, setUseDemoMode, settings } = useSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [items, setItems] = useState<AnalysisHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState('');
-  const [riskFilter, setRiskFilter] = useState<'All' | RiskCategory>('All');
+  const initialRisk = parseRiskParam(searchParams.get('risk')).filter;
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
+  const [riskFilter, setRiskFilter] = useState<HistoryRiskFilter>(initialRisk);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState<AnalysisHistoryItem | null>(null);
   const pageSize = 8;
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const rawRisk = searchParams.get('risk');
+    const parsed = parseRiskParam(rawRisk);
+    setRiskFilter(parsed.filter);
+    setSearch(searchParams.get('search') ?? '');
+    setPage(1);
+
+    if (rawRisk !== null && !parsed.valid) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('risk');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const updateRiskFilter = (nextFilter: HistoryRiskFilter) => {
+    setRiskFilter(nextFilter);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    const paramVal = riskFilterToParam(nextFilter);
+    if (paramVal) {
+      next.set('risk', paramVal);
+    } else {
+      next.delete('risk');
+    }
+    setSearchParams(next);
+  };
+
+  const resetAllFilters = () => {
+    setSearch('');
+    setRiskFilter('All');
+    setDateFrom('');
+    setDateTo('');
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    next.delete('risk');
+    next.delete('search');
+    setSearchParams(next);
+  };
 
   const loadHistory = async () => {
     setLoading(true);
@@ -57,7 +146,11 @@ export function HistoryPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (riskFilter !== 'All' && item.riskCategory !== riskFilter) return false;
+      if (riskFilter === 'HighCritical') {
+        if (item.riskCategory !== 'High' && item.riskCategory !== 'Critical') return false;
+      } else if (riskFilter !== 'All' && item.riskCategory !== riskFilter) {
+        return false;
+      }
       if (q && !item.walletAddress.toLowerCase().includes(q)) return false;
 
       const itemDate = new Date(item.analyzedAt).getTime();
@@ -128,18 +221,16 @@ export function HistoryPage() {
           <div className="md:col-span-2">
             <select
               value={riskFilter}
-              onChange={(e) => {
-                setRiskFilter(e.target.value as 'All' | RiskCategory);
-                setPage(1);
-              }}
+              onChange={(e) => updateRiskFilter(e.target.value as HistoryRiskFilter)}
               aria-label="Filter by risk category"
               className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
             >
               <option value="All">All Categories</option>
               <option value="Low">Low Risk</option>
               <option value="Medium">Medium Risk</option>
-              <option value="High">High Risk</option>
-              <option value="Critical">Critical Risk</option>
+              <option value="HighCritical">High &amp; Critical Risk</option>
+              <option value="High">High Risk Only</option>
+              <option value="Critical">Critical Risk Only</option>
             </select>
           </div>
 
@@ -182,6 +273,26 @@ export function HistoryPage() {
           </div>
         </div>
 
+        {riskFilter !== 'All' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-2.5 text-xs dark:border-sky-500/30 dark:bg-sky-500/10">
+            <div className="flex items-center gap-2 font-medium text-blue-800 dark:text-sky-200">
+              <Filter className="h-3.5 w-3.5" />
+              <span>
+                Active Risk Filter: <strong>{RISK_FILTER_LABELS[riskFilter]}</strong> ({filtered.length}{' '}
+                {filtered.length === 1 ? 'record' : 'records'})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-sky-500/30 dark:bg-[#0D1526] dark:text-sky-300"
+            >
+              <X className="h-3 w-3" />
+              Clear Filter
+            </button>
+          </div>
+        )}
+
         {/* Table */}
         {error ? (
           <ErrorState
@@ -198,12 +309,7 @@ export function HistoryPage() {
             action={
               <button
                 type="button"
-                onClick={() => {
-                  setSearch('');
-                  setRiskFilter('All');
-                  setDateFrom('');
-                  setDateTo('');
-                }}
+                onClick={resetAllFilters}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 dark:border-[#263449] dark:bg-[#172033] dark:text-slate-200"
               >
                 Reset Filters

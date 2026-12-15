@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   BarChart3,
   Bell,
@@ -18,11 +19,12 @@ import {
   Search,
   SearchCheck,
   ShieldAlert,
+  ShieldCheck,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { StatCard } from '@/components/dashboard/StatCard';
+import { InteractiveStatCard } from '@/components/dashboard/InteractiveStatCard';
 import { RiskDistributionChart } from '@/components/charts/RiskDistributionChart';
 import { ActivityTrendChart, VolumeBarChart } from '@/components/charts/DashboardCharts';
 import { RiskBadge } from '@/components/common/RiskBadge';
@@ -46,7 +48,7 @@ import { useWatchlist } from '@/context/WatchlistContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { getAnalysisHistory, getDashboardMetrics } from '@/services/walletService';
 import { listInvestigationCases } from '@/services/investigationService';
-import { InvestigationListItem } from '@/types/investigation';
+import { InvestigationListItem, InvestigationStats } from '@/types/investigation';
 import {
   AnalysisHistoryItem,
   BlockchainNetworkId,
@@ -62,10 +64,18 @@ export function DashboardPage() {
   const { user, isDemoSession } = useAuth();
   const { useDemoMode, setUseDemoMode, settings } = useSettings();
   const { isWatched, findWatchedEntry, removeWallet } = useWatchlist();
-  const { notifications, unreadCount, refreshUnreadCount } = useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    loading: notificationsLoading,
+    error: notificationsError,
+    refreshUnreadCount,
+  } = useNotifications();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [recentAnalyses, setRecentAnalyses] = useState<AnalysisHistoryItem[]>([]);
   const [recentCases, setRecentCases] = useState<InvestigationListItem[]>([]);
+  const [casesStats, setCasesStats] = useState<InvestigationStats | null>(null);
+  const [casesError, setCasesError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,17 +93,26 @@ export function DashboardPage() {
   const loadData = async () => {
     setLoading(true);
     setError(null);
+    setCasesError(false);
     try {
-      const [m, hist, casesRes] = await Promise.all([
+      const [m, hist, casesOutcome] = await Promise.all([
         getDashboardMetrics({ useDemoMode, thresholds: settings.riskThresholds }),
         getAnalysisHistory({ useDemoMode, thresholds: settings.riskThresholds }),
-        listInvestigationCases({ limit: 4, sortBy: 'updatedAt', order: 'desc' }, { useDemoMode }).catch(
-          () => null
-        ),
+        listInvestigationCases({ limit: 4, sortBy: 'updatedAt', order: 'desc' }, { useDemoMode })
+          .then((res) => ({ ok: true as const, res }))
+          .catch(() => ({ ok: false as const, res: null })),
       ]);
       setMetrics(m);
       setRecentAnalyses(hist);
-      setRecentCases(casesRes?.items ?? []);
+      if (casesOutcome.ok && casesOutcome.res) {
+        setRecentCases(casesOutcome.res.items ?? []);
+        setCasesStats(casesOutcome.res.stats ?? null);
+        setCasesError(!casesOutcome.res.stats);
+      } else {
+        setRecentCases([]);
+        setCasesStats(null);
+        setCasesError(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard overview.');
     } finally {
@@ -157,6 +176,26 @@ export function DashboardPage() {
   };
 
   const recentNotifications = notifications.slice(0, 4);
+
+  const kpiStats = useMemo(() => {
+    if (!metrics) return null;
+    const lowEntry = metrics.riskDistribution.find((d) => d.name === 'Low');
+    const mediumEntry = metrics.riskDistribution.find((d) => d.name === 'Medium');
+    const txTotal = Array.isArray(metrics.volumeByDay)
+      ? metrics.volumeByDay.reduce((sum, d) => sum + (Number(d.txCount) || 0), 0)
+      : null;
+
+    return {
+      lowRiskWallets: lowEntry ? lowEntry.value : null,
+      mediumRiskWallets: mediumEntry ? mediumEntry.value : null,
+      totalTransactions: txTotal,
+      activeInvestigations: casesStats
+        ? casesStats.openCases + casesStats.inProgressCases
+        : null,
+    };
+  }, [metrics, casesStats]);
+
+  const dataBadge = metrics?.dataSource === 'demo' ? 'Demo' : 'Live';
 
   return (
     <DashboardLayout
@@ -233,39 +272,130 @@ export function DashboardPage() {
         ) : (
           <>
             {/* Overview KPI Cards */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard
-                title="Total Wallets Analyzed"
-                value={metrics.totalWalletsAnalyzed}
-                subtitle="Unique public addresses"
-                badge={metrics.dataSource === 'demo' ? 'Demo' : 'Live'}
-                icon={Wallet}
-                accent="blue"
-              />
-              <StatCard
-                title="High-Risk Wallets"
-                value={metrics.highRiskWallets}
-                subtitle="High or Critical potential risk"
-                badge={metrics.dataSource === 'demo' ? 'Demo' : 'Live'}
-                icon={ShieldAlert}
-                accent="red"
-              />
-              <StatCard
-                title="Suspicious Transactions"
-                value={metrics.suspiciousTransactions}
-                subtitle="Flagged behavioral patterns"
-                badge={metrics.dataSource === 'demo' ? 'Demo' : 'Live'}
-                icon={AlertTriangle}
-                accent="amber"
-              />
-              <StatCard
-                title="Total Analyses"
-                value={metrics.totalAnalyses}
-                subtitle="Completed pipeline evaluations"
-                badge={metrics.dataSource === 'demo' ? 'Demo' : 'Live'}
-                icon={Activity}
-                accent="cyan"
-              />
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <InteractiveStatCard
+                  title="Total Wallets Analyzed"
+                  value={metrics.totalWalletsAnalyzed}
+                  subtitle="Unique public addresses"
+                  description="View all previously analyzed wallet addresses, risk scores, categories, and timestamps."
+                  badge={dataBadge}
+                  icon={Wallet}
+                  accentColor="orange"
+                  destination="/history"
+                  actionLabel="View history"
+                />
+                <InteractiveStatCard
+                  title="Low Risk Wallets"
+                  value={kpiStats?.lowRiskWallets}
+                  unavailable={kpiStats?.lowRiskWallets === null}
+                  subtitle="Normal behavioral baselines"
+                  description="Open analysis history filtered to wallets classified as Low Risk."
+                  badge={dataBadge}
+                  icon={ShieldCheck}
+                  accentColor="green"
+                  destination="/history?risk=low"
+                  actionLabel="Filter low"
+                />
+                <InteractiveStatCard
+                  title="Medium Risk Wallets"
+                  value={kpiStats?.mediumRiskWallets}
+                  unavailable={kpiStats?.mediumRiskWallets === null}
+                  subtitle="Moderate anomaly indicators"
+                  description="Open analysis history filtered to wallets classified as Medium Risk."
+                  badge={dataBadge}
+                  icon={AlertTriangle}
+                  accentColor="yellow"
+                  destination="/history?risk=medium"
+                  actionLabel="Filter medium"
+                />
+                <InteractiveStatCard
+                  title="High-Risk Wallets"
+                  value={metrics.highRiskWallets}
+                  subtitle="High or Critical potential risk"
+                  description="Open analysis history filtered to High and Critical risk wallets requiring review."
+                  badge={dataBadge}
+                  icon={ShieldAlert}
+                  accentColor="red"
+                  destination="/history?risk=high"
+                  actionLabel="Filter high"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+                <InteractiveStatCard
+                  title="Total Transactions"
+                  value={kpiStats?.totalTransactions}
+                  unavailable={kpiStats?.totalTransactions === null}
+                  subtitle="Observed blockchain transfers"
+                  description="Explore confirmed and failed transactions across evaluated wallet records."
+                  badge={dataBadge}
+                  icon={ArrowLeftRight}
+                  accentColor="blue"
+                  destination="/transactions"
+                  actionLabel="Explore txs"
+                />
+                <InteractiveStatCard
+                  title="Suspicious Transactions"
+                  value={metrics.suspiciousTransactions}
+                  subtitle="Flagged behavioral patterns"
+                  description="Inspect transactions linked to flagged counterparties and elevated risk patterns."
+                  badge={dataBadge}
+                  icon={Activity}
+                  accentColor="orange"
+                  destination="/transactions?flagged=true"
+                  actionLabel="View flagged"
+                />
+                <InteractiveStatCard
+                  title="AI Analyses"
+                  value={metrics.totalAnalyses}
+                  subtitle="Completed ML evaluations"
+                  description="Inspect completed wallet risk evaluations and Explainable AI feature attributions."
+                  badge={dataBadge}
+                  icon={Brain}
+                  accentColor="purple"
+                  destination="/xai?view=history"
+                  actionLabel="Open XAI"
+                />
+                <InteractiveStatCard
+                  title="Active Investigations"
+                  value={kpiStats?.activeInvestigations}
+                  unavailable={casesError || !casesStats}
+                  unavailableLabel={useDemoMode ? 'API Only' : 'Unavailable'}
+                  subtitle={
+                    casesStats
+                      ? `${casesStats.openCases} open · ${casesStats.inProgressCases} in progress`
+                      : useDemoMode
+                        ? 'Requires live MongoDB mode'
+                        : 'Unable to load case stats'
+                  }
+                  description="Open Investigation Case Management filtered to Open and In Progress cases."
+                  badge={casesStats ? 'MongoDB' : undefined}
+                  icon={Briefcase}
+                  accentColor="pink"
+                  destination="/investigations?status=active"
+                  actionLabel="View active"
+                />
+                <InteractiveStatCard
+                  title="Notifications"
+                  value={notificationsError ? null : unreadCount}
+                  loading={notificationsLoading && notifications.length === 0}
+                  unavailable={Boolean(notificationsError)}
+                  subtitle={
+                    notificationsError
+                      ? 'Failed to fetch alerts'
+                      : unreadCount === 1
+                        ? '1 unread alert waiting'
+                        : `${unreadCount} unread alerts`
+                  }
+                  description="Open the Notification Center filtered to unread alerts and risk signals."
+                  badge={unreadCount > 0 && !notificationsError ? 'Unread' : undefined}
+                  icon={Bell}
+                  accentColor="cyan"
+                  destination="/notifications?filter=unread"
+                  actionLabel="View unread"
+                />
+              </div>
             </div>
 
             {/* Charts Row */}

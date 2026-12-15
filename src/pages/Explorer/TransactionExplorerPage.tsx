@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeftRight, AlertTriangle, ArrowDownLeft, ArrowUpDown, ArrowUpRight, ExternalLink, Search, SearchCheck, ShieldAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DemoBanner } from '@/components/common/DemoBanner';
@@ -18,22 +18,157 @@ import { formatDateTime, formatEth, shortenAddress } from '@/utils/formatters';
 import { getNetworkMeta } from '@/utils/validators';
 
 type SortKey = 'timestamp' | 'valueEth' | 'blockNumber';
+type DirectionFilter = 'all' | 'incoming' | 'outgoing';
+type StatusFilter = 'all' | 'confirmed' | 'failed';
+
+function parseDirectionParam(raw: string | null): { value: DirectionFilter; valid: boolean } {
+  if (!raw) return { value: 'all', valid: true };
+  const norm = raw.trim().toLowerCase();
+  if (norm === 'all' || norm === 'incoming' || norm === 'outgoing') {
+    return { value: norm, valid: true };
+  }
+  return { value: 'all', valid: false };
+}
+
+function parseStatusParam(raw: string | null): { value: StatusFilter; valid: boolean } {
+  if (!raw) return { value: 'all', valid: true };
+  const norm = raw.trim().toLowerCase();
+  if (norm === 'all' || norm === 'confirmed' || norm === 'failed') {
+    return { value: norm, valid: true };
+  }
+  return { value: 'all', valid: false };
+}
+
+function parseFlaggedParam(
+  flaggedRaw: string | null,
+  filterRaw: string | null
+): { value: boolean; validFlagged: boolean; validFilter: boolean } {
+  let value = false;
+  let validFlagged = true;
+  let validFilter = true;
+
+  if (flaggedRaw !== null) {
+    const norm = flaggedRaw.trim().toLowerCase();
+    if (norm === 'true' || norm === '1') {
+      value = true;
+    } else if (norm === 'false' || norm === '0' || norm === '') {
+      value = false;
+    } else {
+      validFlagged = false;
+    }
+  }
+
+  if (filterRaw !== null) {
+    const norm = filterRaw.trim().toLowerCase();
+    if (norm === 'flagged' || norm === 'suspicious') {
+      value = true;
+    } else if (norm === 'all' || norm === '') {
+      // keep flaggedRaw
+    } else {
+      validFilter = false;
+    }
+  }
+
+  return { value, validFlagged, validFilter };
+}
 
 export function TransactionExplorerPage() {
   const { useDemoMode, setUseDemoMode, settings } = useSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [transactions, setTransactions] = useState<ExplorerTransactionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState('');
-  const [directionFilter, setDirectionFilter] = useState<'all' | 'incoming' | 'outgoing'>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'confirmed' | 'failed'>('all');
-  const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
+  const [directionFilter, setDirectionFilter] = useState<DirectionFilter>(
+    () => parseDirectionParam(searchParams.get('direction')).value
+  );
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(
+    () => parseStatusParam(searchParams.get('status')).value
+  );
+  const [flaggedOnly, setFlaggedOnly] = useState<boolean>(
+    () => parseFlaggedParam(searchParams.get('flagged'), searchParams.get('filter')).value
+  );
   const [sortKey, setSortKey] = useState<SortKey>('timestamp');
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedTx, setSelectedTx] = useState<ExplorerTransactionItem | null>(null);
   const pageSize = 10;
+
+  useEffect(() => {
+    const rawDir = searchParams.get('direction');
+    const rawStatus = searchParams.get('status');
+    const rawFlagged = searchParams.get('flagged');
+    const rawFilter = searchParams.get('filter');
+
+    const dirParsed = parseDirectionParam(rawDir);
+    const statusParsed = parseStatusParam(rawStatus);
+    const flaggedParsed = parseFlaggedParam(rawFlagged, rawFilter);
+
+    setDirectionFilter(dirParsed.value);
+    setStatusFilter(statusParsed.value);
+    setFlaggedOnly(flaggedParsed.value);
+    setSearch(searchParams.get('search') ?? '');
+    setPage(1);
+
+    if (
+      (rawDir !== null && !dirParsed.valid) ||
+      (rawStatus !== null && !statusParsed.valid) ||
+      !flaggedParsed.validFlagged ||
+      !flaggedParsed.validFilter
+    ) {
+      const next = new URLSearchParams(searchParams);
+      if (rawDir !== null && !dirParsed.valid) next.delete('direction');
+      if (rawStatus !== null && !statusParsed.valid) next.delete('status');
+      if (!flaggedParsed.validFlagged) next.delete('flagged');
+      if (!flaggedParsed.validFilter) next.delete('filter');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const updateDirection = (val: DirectionFilter) => {
+    setDirectionFilter(val);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (val === 'all') next.delete('direction');
+    else next.set('direction', val);
+    setSearchParams(next);
+  };
+
+  const updateStatus = (val: StatusFilter) => {
+    setStatusFilter(val);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (val === 'all') next.delete('status');
+    else next.set('status', val);
+    setSearchParams(next);
+  };
+
+  const toggleFlaggedOnly = () => {
+    const nextVal = !flaggedOnly;
+    setFlaggedOnly(nextVal);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    next.delete('filter');
+    if (nextVal) next.set('flagged', 'true');
+    else next.delete('flagged');
+    setSearchParams(next);
+  };
+
+  const resetFilters = () => {
+    setSearch('');
+    setDirectionFilter('all');
+    setStatusFilter('all');
+    setFlaggedOnly(false);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    next.delete('search');
+    next.delete('direction');
+    next.delete('status');
+    next.delete('flagged');
+    next.delete('filter');
+    setSearchParams(next);
+  };
 
   const loadTransactions = async () => {
     setLoading(true);
@@ -187,10 +322,7 @@ export function TransactionExplorerPage() {
           <div className="lg:col-span-2">
             <select
               value={directionFilter}
-              onChange={(e) => {
-                setDirectionFilter(e.target.value as 'all' | 'incoming' | 'outgoing');
-                setPage(1);
-              }}
+              onChange={(e) => updateDirection(e.target.value as DirectionFilter)}
               aria-label="Filter by transfer direction"
               className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
             >
@@ -203,10 +335,7 @@ export function TransactionExplorerPage() {
           <div className="lg:col-span-2">
             <select
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as 'all' | 'confirmed' | 'failed');
-                setPage(1);
-              }}
+              onChange={(e) => updateStatus(e.target.value as StatusFilter)}
               aria-label="Filter by execution status"
               className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
             >
@@ -219,10 +348,7 @@ export function TransactionExplorerPage() {
           <div className="flex items-center justify-between gap-2 lg:col-span-3">
             <button
               type="button"
-              onClick={() => {
-                setFlaggedOnly((v) => !v);
-                setPage(1);
-              }}
+              onClick={toggleFlaggedOnly}
               className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
                 flaggedOnly
                   ? 'border-red-500/40 bg-red-500/10 text-red-500'
@@ -259,12 +385,7 @@ export function TransactionExplorerPage() {
             action={
               <button
                 type="button"
-                onClick={() => {
-                  setSearch('');
-                  setDirectionFilter('all');
-                  setStatusFilter('all');
-                  setFlaggedOnly(false);
-                }}
+                onClick={resetFilters}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 dark:border-[#263449] dark:bg-[#172033] dark:text-slate-200"
               >
                 Reset Filters

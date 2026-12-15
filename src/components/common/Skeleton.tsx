@@ -16,15 +16,30 @@ export function DashboardSkeleton() {
     <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard analytics">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="wra-card p-5">
+          <div key={i} className="wra-card min-h-[150px] rounded-[20px] p-5">
             <div className="flex items-start justify-between">
               <div className="space-y-2.5">
                 <Skeleton className="h-3 w-28" />
-                <Skeleton className="h-7 w-16" />
+                <Skeleton className="h-8 w-16" />
               </div>
-              <Skeleton className="h-10 w-10 rounded-xl" />
+              <Skeleton className="h-11 w-11 rounded-xl" />
             </div>
-            <Skeleton className="mt-4 h-3 w-36" />
+            <Skeleton className="mt-6 h-3 w-36" />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+        {[1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="wra-card min-h-[150px] rounded-[20px] p-5">
+            <div className="flex items-start justify-between">
+              <div className="space-y-2.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-8 w-14" />
+              </div>
+              <Skeleton className="h-11 w-11 rounded-xl" />
+            </div>
+            <Skeleton className="mt-6 h-3 w-32" />
           </div>
         ))}
       </div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -142,6 +142,9 @@ export function ExplainableAIPage() {
   const [globalLoading, setGlobalLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAllRanking, setShowAllRanking] = useState(false);
+  const historySectionRef = useRef<HTMLElement | null>(null);
+  const viewHistoryMode =
+    searchParams.get('view') === 'history' || searchParams.get('section') === 'history';
 
   const loadSideData = useCallback(async () => {
     setGlobalLoading(true);
@@ -162,6 +165,12 @@ export function ExplainableAIPage() {
   useEffect(() => {
     void loadSideData();
   }, [loadSideData]);
+
+  useEffect(() => {
+    if (viewHistoryMode && !globalLoading && historySectionRef.current) {
+      historySectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [viewHistoryMode, globalLoading]);
 
   const runExplanation = useCallback(
     async (opts?: {
@@ -789,38 +798,77 @@ export function ExplainableAIPage() {
         {/* 9. High-Risk vs Low-Risk Comparison */}
         <XaiComparisonSection historyItems={historyItems} />
 
-        {/* 10. Recent XAI Explanation History & Limitations */}
-        {xaiHistory.length > 0 && (
-          <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-[#263449] dark:bg-[#172033]">
-            <div className="flex items-center gap-2 border-b border-slate-200 pb-3 dark:border-[#263449]">
-              <History className="h-4 w-4 text-[#38BDF8]" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
-                Explanation History
-              </h2>
+        {/* 10. Recent XAI Explanation History & Completed Analyses */}
+        {(xaiHistory.length > 0 || (viewHistoryMode && historyItems.length > 0)) && (
+          <section
+            ref={historySectionRef}
+            className={`rounded-xl border bg-white p-6 dark:bg-[#172033] ${
+              viewHistoryMode
+                ? 'border-purple-400/80 ring-2 ring-purple-500/20 dark:border-purple-500/50'
+                : 'border-slate-200 dark:border-[#263449]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-[#263449]">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                <h2 className="text-base font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  Completed Analyses &amp; Explanation History
+                </h2>
+              </div>
+              <span className="rounded-full bg-purple-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-purple-700 dark:text-purple-300">
+                {xaiHistory.length > 0 ? `${xaiHistory.length} XAI Explanations` : `${historyItems.length} Completed Analyses`}
+              </span>
             </div>
-            <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-              {xaiHistory.slice(0, 9).map((h) => (
-                <button
-                  key={h.explanationId}
-                  type="button"
-                  onClick={() => navigate(`/xai/${h.analysisId}`)}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left text-xs transition hover:border-[#38BDF8] dark:border-[#263449] dark:bg-[#111827]"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                      {shortenAddress(h.walletAddress, 8, 6)}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-600 dark:text-slate-300">
-                      {h.explanationMethod} · {h.modelVersion}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-slate-400">
-                      {formatDateTime(h.generatedAt)}
-                    </p>
-                  </div>
-                  <RiskBadge category={h.riskCategory} score={h.riskScore} />
-                </button>
-              ))}
-            </div>
+
+            {xaiHistory.length > 0 ? (
+              <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+                {xaiHistory.slice(0, 9).map((h) => (
+                  <button
+                    key={h.explanationId}
+                    type="button"
+                    onClick={() => navigate(`/xai/${h.analysisId}`)}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left text-xs transition hover:border-purple-400 dark:border-[#263449] dark:bg-[#111827]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-mono font-semibold text-purple-700 dark:text-purple-300">
+                        {shortenAddress(h.walletAddress, 8, 6)}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-600 dark:text-slate-300">
+                        {h.explanationMethod} · {h.modelVersion}
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-slate-400">
+                        {formatDateTime(h.generatedAt)}
+                      </p>
+                    </div>
+                    <RiskBadge category={h.riskCategory} score={h.riskScore} />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+                {historyItems.slice(0, 9).map((item) => (
+                  <button
+                    key={item.analysisId}
+                    type="button"
+                    onClick={() => navigate(`/xai/${item.analysisId}`)}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left text-xs transition hover:border-purple-400 dark:border-[#263449] dark:bg-[#111827]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-mono font-semibold text-purple-700 dark:text-purple-300">
+                        {shortenAddress(item.walletAddress, 8, 6)}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-600 dark:text-slate-300">
+                        {getNetworkMeta(item.chain).name} · {item.totalTransactions} txs
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-slate-400">
+                        {formatDateTime(item.analyzedAt)}
+                      </p>
+                    </div>
+                    <RiskBadge category={item.riskCategory} score={item.riskScore} />
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         )}
 

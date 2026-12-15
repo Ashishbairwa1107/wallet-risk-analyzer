@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Bell,
@@ -40,8 +40,43 @@ type TypeFilter = 'all' | NotificationType;
 
 const PAGE_SIZE = 15;
 
+const VALID_NOTIFICATION_TYPES: NotificationType[] = [
+  'analysis_completed',
+  'high_risk',
+  'report_generated',
+  'contract_analysis_completed',
+  'contract_high_risk',
+  'contract_findings_changed',
+  'contract_report_generated',
+  'xai_explanation_generated',
+  'relationship_alert',
+];
+
+function parseFilterParam(
+  filterRaw: string | null,
+  statusRaw: string | null
+): { value: ReadStatusFilter; valid: boolean } {
+  const raw = filterRaw ?? statusRaw;
+  if (!raw) return { value: 'all', valid: true };
+  const norm = raw.trim().toLowerCase();
+  if (norm === 'all' || norm === 'unread' || norm === 'read') {
+    return { value: norm, valid: true };
+  }
+  return { value: 'all', valid: false };
+}
+
+function parseTypeParam(raw: string | null): { value: TypeFilter; valid: boolean } {
+  if (!raw) return { value: 'all', valid: true };
+  const norm = raw.trim() as NotificationType;
+  if (norm === ('all' as NotificationType) || VALID_NOTIFICATION_TYPES.includes(norm)) {
+    return { value: norm, valid: true };
+  }
+  return { value: 'all', valid: false };
+}
+
 export function NotificationsPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isAuthenticated, isDemoSession } = useAuth();
   const { useDemoMode, settings } = useSettings();
   const {
@@ -55,8 +90,12 @@ export function NotificationsPage() {
 
   const effectiveDemoMode = useDemoMode || (!isAuthenticated && isDemoSession) || !isApiConfigured();
 
-  const [statusFilter, setStatusFilter] = useState<ReadStatusFilter>('all');
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<ReadStatusFilter>(
+    () => parseFilterParam(searchParams.get('filter'), searchParams.get('status')).value
+  );
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(
+    () => parseTypeParam(searchParams.get('type')).value
+  );
   const [items, setItems] = useState<AppNotification[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -68,6 +107,60 @@ export function NotificationsPage() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
   const [clearModalOpen, setClearModalOpen] = useState(false);
+
+  useEffect(() => {
+    const rawFilter = searchParams.get('filter');
+    const rawStatus = searchParams.get('status');
+    const rawType = searchParams.get('type');
+
+    const filterParsed = parseFilterParam(rawFilter, rawStatus);
+    const typeParsed = parseTypeParam(rawType);
+
+    setStatusFilter(filterParsed.value);
+    setTypeFilter(typeParsed.value);
+
+    if (
+      ((rawFilter !== null || rawStatus !== null) && !filterParsed.valid) ||
+      (rawType !== null && !typeParsed.valid)
+    ) {
+      const next = new URLSearchParams(searchParams);
+      if (!filterParsed.valid) {
+        next.delete('filter');
+        next.delete('status');
+      }
+      if (!typeParsed.valid) {
+        next.delete('type');
+      }
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const updateStatusFilter = (nextStatus: ReadStatusFilter) => {
+    setStatusFilter(nextStatus);
+    const next = new URLSearchParams(searchParams);
+    next.delete('status');
+    if (nextStatus === 'all') next.delete('filter');
+    else next.set('filter', nextStatus);
+    setSearchParams(next);
+  };
+
+  const updateTypeFilter = (nextType: TypeFilter) => {
+    setTypeFilter(nextType);
+    const next = new URLSearchParams(searchParams);
+    if (nextType === 'all') next.delete('type');
+    else next.set('type', nextType);
+    setSearchParams(next);
+  };
+
+  const resetFilters = () => {
+    setStatusFilter('all');
+    setTypeFilter('all');
+    const next = new URLSearchParams(searchParams);
+    next.delete('filter');
+    next.delete('status');
+    next.delete('type');
+    setSearchParams(next);
+  };
 
   const fetchPage = useCallback(
     async (targetPage: number, append: boolean) => {
@@ -256,7 +349,7 @@ export function NotificationsPage() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setStatusFilter(tab.id)}
+                    onClick={() => updateStatusFilter(tab.id)}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                       statusFilter === tab.id
                         ? 'bg-white text-slate-900 shadow-sm dark:bg-[#172033] dark:text-[#38BDF8]'
@@ -274,7 +367,7 @@ export function NotificationsPage() {
                 <select
                   aria-label="Filter notifications by category"
                   value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}
+                  onChange={(e) => updateTypeFilter(e.target.value as TypeFilter)}
                   className="rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs font-medium text-slate-700 focus:border-[#38BDF8] focus:outline-none dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
                 >
                   <option value="all">All Categories</option>
@@ -332,10 +425,7 @@ export function NotificationsPage() {
               hasFiltersActive ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setStatusFilter('all');
-                    setTypeFilter('all');
-                  }}
+                  onClick={resetFilters}
                   className="rounded-lg bg-[#38BDF8] px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
                 >
                   Reset Filters
