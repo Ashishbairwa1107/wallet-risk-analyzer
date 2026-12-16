@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, ChevronRight, Inbox, RefreshCw, X } from 'lucide-react';
 import { useNotifications } from '@/context/NotificationContext';
+import { NotificationsSkeleton } from '@/components/common/Skeleton';
 import { AppNotification } from '@/types/wallet';
 import {
   formatRelativeTime,
@@ -147,13 +148,8 @@ export function NotificationDropdown() {
           {/* Content */}
           <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto dark:divide-[#1E2D47]">
             {loading && latestItems.length === 0 ? (
-              <div className="space-y-2.5 p-4">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-16 animate-pulse rounded-xl bg-slate-100 dark:bg-[#0D1526]"
-                  />
-                ))}
+              <div className="p-3.5">
+                <NotificationsSkeleton compact items={3} />
               </div>
             ) : error ? (
               <div className="p-4 text-center text-xs">

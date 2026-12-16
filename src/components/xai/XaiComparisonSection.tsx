@@ -15,6 +15,7 @@ import { compareWalletsXai } from '@/services/xaiService';
 import { useTheme } from '@/context/ThemeContext';
 import { useSettings } from '@/context/SettingsContext';
 import { RiskBadge } from '@/components/common/RiskBadge';
+import { WalletComparisonSkeleton } from '@/components/common/Skeleton';
 import { formatEth, shortenAddress } from '@/utils/formatters';
 import { toast } from 'sonner';
 
@@ -167,7 +168,13 @@ export function XaiComparisonSection({ historyItems }: XaiComparisonSectionProps
             <p className="mt-3 text-xs font-medium text-red-500">{error}</p>
           )}
 
-          {comparison && (
+          {loading && (
+            <div className="mt-6">
+              <WalletComparisonSkeleton />
+            </div>
+          )}
+
+          {!loading && comparison && (
             <div className="mt-6 space-y-6">
               {!comparison.compatible && comparison.compatibilityWarnings.length > 0 && (
                 <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-200">

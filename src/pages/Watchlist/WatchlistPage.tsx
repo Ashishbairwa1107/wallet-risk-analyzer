@@ -25,7 +25,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
-import { Skeleton, TableSkeleton } from '@/components/common/Skeleton';
+import { SkeletonStatCard, WatchlistSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { EditWatchlistModal } from '@/components/watchlist/EditWatchlistModal';
 import { useWatchlist } from '@/context/WatchlistContext';
@@ -176,13 +176,20 @@ export function WatchlistPage() {
 
         {/* Summary Cards */}
         {loading && items.length === 0 ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((idx) => (
-              <div key={idx} className="wra-card p-5">
-                <Skeleton className="h-3 w-28" />
-                <Skeleton className="mt-3 h-7 w-14" />
-                <Skeleton className="mt-3 h-3 w-32" />
-              </div>
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label="Loading watchlist summary"
+            className="wra-skeleton-container grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <span className="sr-only">Loading watchlist summary</span>
+            {(['blue', 'red', 'amber', 'green'] as const).map((accent) => (
+              <SkeletonStatCard
+                key={accent}
+                accent={accent}
+                variant="standard"
+                showBadge={false}
+              />
             ))}
           </div>
         ) : (
@@ -318,8 +325,8 @@ export function WatchlistPage() {
             message={error}
             onRetry={refreshWatchlist}
           />
-        ) : loading ? (
-          <TableSkeleton rows={5} />
+        ) : loading && items.length === 0 ? (
+          <WatchlistSkeleton viewMode={viewMode} includeSummary={false} />
         ) : items.length === 0 ? (
           <EmptyState
             title="No wallets saved yet."

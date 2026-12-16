@@ -26,7 +26,7 @@ import { DemoBanner } from '@/components/common/DemoBanner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
-import { Skeleton } from '@/components/common/Skeleton';
+import { ExplainableAISkeleton } from '@/components/common/Skeleton';
 import { XaiFeatureContributionChart } from '@/components/xai/XaiFeatureContributionChart';
 import { XaiComparisonSection } from '@/components/xai/XaiComparisonSection';
 import { XaiGlobalIntelligenceSection } from '@/components/xai/XaiGlobalIntelligenceSection';
@@ -417,16 +417,7 @@ export function ExplainableAIPage() {
         </form>
 
         {/* Loading / Error / Empty States */}
-        {loading && (
-          <div className="space-y-4">
-            <Skeleton className="h-36 w-full rounded-xl" />
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <Skeleton className="h-56 w-full rounded-xl" />
-              <Skeleton className="h-56 w-full rounded-xl" />
-            </div>
-            <Skeleton className="h-80 w-full rounded-xl" />
-          </div>
-        )}
+        {loading && <ExplainableAISkeleton />}
 
         {error && !loading && (
           <ErrorState

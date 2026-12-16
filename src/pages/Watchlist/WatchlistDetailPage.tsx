@@ -18,7 +18,13 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { CopyButton } from '@/components/common/CopyButton';
 import { ErrorState } from '@/components/common/ErrorState';
-import { Skeleton } from '@/components/common/Skeleton';
+import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonProfile,
+  SkeletonRegion,
+  SkeletonTable,
+} from '@/components/common/Skeleton';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { EditWatchlistModal } from '@/components/watchlist/EditWatchlistModal';
 import { useAuth } from '@/context/AuthContext';
@@ -80,11 +86,34 @@ export function WatchlistDetailPage() {
 
   if (loading) {
     return (
-      <DashboardLayout title="Watchlist Wallet Details">
-        <div className="space-y-4">
-          <Skeleton className="h-44 w-full rounded-xl" />
-          <Skeleton className="h-52 w-full rounded-xl" />
-        </div>
+      <DashboardLayout
+        title="Watchlist Wallet Details"
+        subtitle="Loading saved address profile and risk assessment history"
+      >
+        <SkeletonRegion label="Loading watchlist wallet details" className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Skeleton height={30} width={140} borderRadius={8} />
+              <Skeleton height={26} width={196} borderRadius={9999} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Skeleton height={34} width={148} borderRadius={8} />
+              <Skeleton height={34} width={132} borderRadius={8} />
+              <Skeleton height={34} width={120} borderRadius={8} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <SkeletonProfile variant="watchlist" className="h-full" />
+            </div>
+            <div className="lg:col-span-5">
+              <SkeletonCard hasHeader hasBadge lines={4} hasFooter className="h-full" />
+            </div>
+          </div>
+
+          <SkeletonTable rows={4} columns={5} showHeader label="Loading previous analysis history" />
+        </SkeletonRegion>
       </DashboardLayout>
     );
   }

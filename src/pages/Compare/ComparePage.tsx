@@ -18,6 +18,7 @@ import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { CopyButton } from '@/components/common/CopyButton';
+import { WalletComparisonSkeleton } from '@/components/common/Skeleton';
 import { useSettings } from '@/context/SettingsContext';
 import { useTheme } from '@/context/ThemeContext';
 import { BlockchainNetworkId, WalletComparisonResult } from '@/types/wallet';
@@ -203,7 +204,9 @@ export function ComparePage() {
           </div>
         </form>
 
-        {apiError && (
+        {loading && <WalletComparisonSkeleton />}
+
+        {!loading && apiError && (
           <ErrorState
             message={apiError}
             onRetry={() => runCompare()}
@@ -211,7 +214,7 @@ export function ComparePage() {
           />
         )}
 
-        {comparison && (
+        {!loading && !apiError && comparison && (
           <>
             {/* Risk Score Comparison Strip */}
             <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]">

@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Pagination } from '@/components/common/Pagination';
-import { Skeleton, TableSkeleton } from '@/components/common/Skeleton';
+import { InvestigationDashboardSkeleton, SkeletonStatCard } from '@/components/common/Skeleton';
 import { useSettings } from '@/context/SettingsContext';
 import { useAuth } from '@/context/AuthContext';
 import { listInvestigationCases } from '@/services/investigationService';
@@ -316,9 +316,20 @@ export function InvestigationDashboard() {
 
         {/* Overview Stats Cards */}
         {loading && items.length === 0 ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-28 rounded-xl" />
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label="Loading investigation statistics"
+            className="wra-skeleton-container grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+          >
+            <span className="sr-only">Loading investigation statistics</span>
+            {(['pink', 'blue', 'cyan', 'amber', 'green', 'red'] as const).map((accent) => (
+              <SkeletonStatCard
+                key={accent}
+                accent={accent}
+                variant="standard"
+                showBadge={false}
+              />
             ))}
           </div>
         ) : (
@@ -427,7 +438,7 @@ export function InvestigationDashboard() {
             onRetry={() => void loadCases()}
           />
         ) : loading ? (
-          <TableSkeleton rows={5} />
+          <InvestigationDashboardSkeleton includeStats={false} />
         ) : items.length === 0 ? (
           <EmptyState
             icon={<Briefcase className="h-5 w-5" />}

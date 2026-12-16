@@ -18,7 +18,7 @@ import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { CopyButton } from '@/components/common/CopyButton';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
-import { Skeleton } from '@/components/common/Skeleton';
+import { NotificationsSkeleton } from '@/components/common/Skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
 import { useNotifications } from '@/context/NotificationContext';
@@ -407,11 +407,7 @@ export function NotificationsPage() {
         {error ? (
           <ErrorState message={error} onRetry={() => fetchPage(1, false)} />
         ) : loading ? (
-          <div className="space-y-3">
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-28 w-full rounded-xl" />
-            ))}
-          </div>
+          <NotificationsSkeleton items={5} />
         ) : items.length === 0 ? (
           <EmptyState
             icon={<Bell className="h-5 w-5" />}

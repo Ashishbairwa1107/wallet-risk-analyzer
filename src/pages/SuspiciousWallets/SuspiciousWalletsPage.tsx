@@ -23,7 +23,7 @@ import { StatCard } from '@/components/dashboard/StatCard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
-import { Skeleton } from '@/components/common/Skeleton';
+import { SuspiciousWalletsSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { SuspiciousWalletGraph } from '@/components/suspiciousWallets/SuspiciousWalletGraph';
 import { RelationshipInspectorPanel } from '@/components/suspiciousWallets/RelationshipInspectorPanel';
@@ -592,17 +592,7 @@ export function SuspiciousWalletsPage() {
         )}
 
         {/* Loading State */}
-        {(loading || analyzing) && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <Skeleton key={i} className="h-24 w-full rounded-xl" />
-              ))}
-            </div>
-            <Skeleton className="h-[460px] w-full rounded-xl" />
-            <Skeleton className="h-64 w-full rounded-xl" />
-          </div>
-        )}
+        {(loading || analyzing) && <SuspiciousWalletsSkeleton />}
 
         {/* Error State */}
         {error && !loading && !analyzing && (

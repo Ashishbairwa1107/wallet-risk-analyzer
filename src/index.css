@@ -22,6 +22,8 @@
     --accent-cyan: #0891B2;
     --accent-pink: #DB2777;
     --accent-orange: #EA580C;
+    --skeleton-base: #E9EAED;
+    --skeleton-highlight: #F7F7F8;
     color-scheme: light;
   }
 
@@ -44,6 +46,8 @@
     --accent-cyan: #22D3EE;
     --accent-pink: #F472B6;
     --accent-orange: #FB923C;
+    --skeleton-base: #30343B;
+    --skeleton-highlight: #414750;
     color-scheme: dark;
   }
 
@@ -135,6 +139,97 @@
   }
   to {
     stroke-dashoffset: 24;
+  }
+}
+
+/* Skeleton loading system (CSS-only, GPU-composited shimmer + reduced motion) */
+@keyframes wraShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes wraPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes wraSkeletonAppear {
+  0%,
+  55% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.wra-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--skeleton-base);
+}
+
+.wra-skeleton-light {
+  --skeleton-base: #E9EAED;
+  --skeleton-highlight: #F7F7F8;
+}
+
+.wra-skeleton-dark {
+  --skeleton-base: #30343B;
+  --skeleton-highlight: #414750;
+}
+
+.wra-skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--skeleton-highlight) 50%,
+    transparent 100%
+  );
+  animation: wraShimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.wra-skeleton-pulse {
+  animation: wraPulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.wra-skeleton-container {
+  animation: wraSkeletonAppear 200ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wra-skeleton-shimmer::after {
+    animation: none;
+    display: none;
+  }
+
+  .wra-skeleton-pulse {
+    animation: none;
+  }
+
+  .wra-skeleton-container {
+    animation: none;
+  }
+
+  .animate-pulse,
+  .animate-flow-dash,
+  .animate-flow-dash-reverse {
+    animation: none;
   }
 }
 

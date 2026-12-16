@@ -34,7 +34,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
 import { CopyButton } from '@/components/common/CopyButton';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
-import { DashboardSkeleton } from '@/components/common/Skeleton';
+import { DashboardSkeleton, NotificationsSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { CasePriorityBadge, CaseStatusBadge } from '@/components/investigations/CaseBadges';
 import {
@@ -555,7 +555,18 @@ export function DashboardPage() {
                   </Link>
                 </div>
 
-                {recentNotifications.length === 0 ? (
+                {notificationsLoading && recentNotifications.length === 0 ? (
+                  <div className="mt-4">
+                    <NotificationsSkeleton compact items={3} />
+                  </div>
+                ) : notificationsError && recentNotifications.length === 0 ? (
+                  <div className="mt-4">
+                    <EmptyState
+                      title="Notifications unavailable"
+                      description={notificationsError}
+                    />
+                  </div>
+                ) : recentNotifications.length === 0 ? (
                   <div className="mt-4">
                     <EmptyState
                       title="No notifications yet"

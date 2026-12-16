@@ -14,6 +14,7 @@ import {
 import { Cpu, Database, Info, Layers } from 'lucide-react';
 import { GlobalModelIntelligence } from '@/types/wallet';
 import { useTheme } from '@/context/ThemeContext';
+import { Skeleton, SkeletonChart, SkeletonRegion } from '@/components/common/Skeleton';
 
 interface XaiGlobalIntelligenceSectionProps {
   globalData: GlobalModelIntelligence | null;
@@ -68,7 +69,27 @@ export function XaiGlobalIntelligenceSection({
       </div>
 
       {loading ? (
-        <div className="mt-4 h-48 animate-pulse rounded-lg bg-slate-100 dark:bg-[#111827]" />
+        <SkeletonRegion label="Loading global model intelligence" className="mt-5 space-y-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-[#1E2D47] dark:bg-[#0D1526]/70"
+              >
+                <Skeleton height={10} width="60%" borderRadius={4} />
+                <Skeleton height={16} width="78%" borderRadius={6} className="mt-2" />
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <SkeletonChart variant="horizontal-bar" heightClass="h-64" />
+            </div>
+            <div className="lg:col-span-6">
+              <SkeletonChart variant="scatter" heightClass="h-64" />
+            </div>
+          </div>
+        </SkeletonRegion>
       ) : !globalData || !globalData.modelAvailable ? (
         <div className="mt-4 space-y-4">
           <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-xs text-amber-800 dark:text-amber-200">

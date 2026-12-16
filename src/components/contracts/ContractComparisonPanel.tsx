@@ -7,6 +7,7 @@ import {
 } from '@/types/wallet';
 import { WalletInput } from '@/components/wallet/WalletInput';
 import { BlockchainSelector } from '@/components/wallet/BlockchainSelector';
+import { WalletComparisonSkeleton } from '@/components/common/Skeleton';
 import { compareSmartContracts } from '@/services/contractService';
 import { validateWalletAddress } from '@/utils/validators';
 import { shortenAddress } from '@/utils/formatters';
@@ -208,7 +209,9 @@ export function ContractComparisonPanel({
         </div>
       </form>
 
-      {comparison && (
+      {loading && <WalletComparisonSkeleton />}
+
+      {!loading && comparison && (
         <div className="space-y-4">
           {!comparison.directlyComparable && comparison.compatibilityWarnings.length > 0 && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-300">

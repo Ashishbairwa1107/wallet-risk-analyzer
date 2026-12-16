@@ -26,7 +26,7 @@ import { CaseNotes } from '@/components/investigations/CaseNotes';
 import { CaseActivityTimeline } from '@/components/investigations/CaseActivityTimeline';
 import { CaseReportGenerator } from '@/components/investigations/CaseReportGenerator';
 import { ErrorState } from '@/components/common/ErrorState';
-import { Skeleton } from '@/components/common/Skeleton';
+import { InvestigationDetailsSkeleton } from '@/components/common/Skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
 import {
@@ -230,10 +230,7 @@ export function InvestigationDetailsPage() {
         </div>
 
         {loading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-20 rounded-xl" />
-            <Skeleton className="h-64 rounded-xl" />
-          </div>
+          <InvestigationDetailsSkeleton />
         ) : error || !caseData ? (
           <ErrorState
             title="Unable to Open Investigation Case"

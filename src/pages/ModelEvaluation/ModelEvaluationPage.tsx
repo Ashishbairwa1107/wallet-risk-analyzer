@@ -14,7 +14,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
-import { Skeleton } from '@/components/common/Skeleton';
+import { ModelEvaluationSkeleton } from '@/components/common/Skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { isApiConfigured } from '@/services/api';
 import { getSystemHealth } from '@/services/walletService';
@@ -165,11 +165,7 @@ export function ModelEvaluationPage() {
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-28 w-full" />
-          ))}
-        </div>
+        <ModelEvaluationSkeleton />
       ) : (
         <>
           {/* Primary Evaluation Metrics */}

@@ -21,7 +21,7 @@ import { DemoBanner } from '@/components/common/DemoBanner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
-import { Skeleton } from '@/components/common/Skeleton';
+import { SmartContractAnalysisSkeleton, TableSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { ContractMetadataSection } from '@/components/contracts/ContractMetadataSection';
 import { ContractRiskOverview } from '@/components/contracts/ContractRiskOverview';
@@ -91,6 +91,7 @@ export function SmartContractAnalysisPage() {
   const [activeTab, setActiveTab] = useState<'analyze' | 'compare' | 'history'>('analyze');
   const [result, setResult] = useState<ContractAnalysisResult | null>(null);
   const [historyItems, setHistoryItems] = useState<ContractHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
   const [loading, setLoading] = useState(Boolean(analysisId));
   const [analyzing, setAnalyzing] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -98,11 +99,14 @@ export function SmartContractAnalysisPage() {
   const [watchlistModalOpen, setWatchlistModalOpen] = useState(false);
 
   const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
     try {
       const items = await getSmartContractHistory({}, { useDemoMode });
       setHistoryItems(items);
     } catch {
       setHistoryItems([]);
+    } finally {
+      setHistoryLoading(false);
     }
   }, [useDemoMode]);
 
@@ -455,12 +459,7 @@ export function SmartContractAnalysisPage() {
               </div>
             </form>
 
-            {(loading || analyzing) && (
-              <div className="space-y-4">
-                <Skeleton className="h-44 w-full rounded-xl" />
-                <Skeleton className="h-56 w-full rounded-xl" />
-              </div>
-            )}
+            {(loading || analyzing) && <SmartContractAnalysisSkeleton />}
 
             {!loading && !analyzing && error && (
               <ErrorState
@@ -593,7 +592,11 @@ export function SmartContractAnalysisPage() {
                 Re-open previous security screenings or delete records from your private history
               </p>
             </div>
-            {historyItems.length === 0 ? (
+            {historyLoading && historyItems.length === 0 ? (
+              <div className="p-5">
+                <TableSkeleton rows={4} columns={6} showHeader={false} label="Loading saved contract analyses" />
+              </div>
+            ) : historyItems.length === 0 ? (
               <div className="p-6">
                 <EmptyState
                   title="No saved contract analyses yet"

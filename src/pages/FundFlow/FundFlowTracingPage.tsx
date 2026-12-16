@@ -28,7 +28,7 @@ import {
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
-import { Skeleton } from '@/components/common/Skeleton';
+import { FundFlowTracingSkeleton } from '@/components/common/Skeleton';
 import { useSettings } from '@/context/SettingsContext';
 import { isApiConfigured } from '@/services/api';
 import {
@@ -668,17 +668,7 @@ export function FundFlowTracingPage() {
         )}
 
         {/* Loading / Error / Empty States */}
-        {(loading || tracing) && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {[1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-24 w-full rounded-xl" />
-              ))}
-            </div>
-            <Skeleton className="h-[440px] w-full rounded-xl" />
-            <Skeleton className="h-64 w-full rounded-xl" />
-          </div>
-        )}
+        {(loading || tracing) && <FundFlowTracingSkeleton />}
 
         {error && !loading && !tracing && (
           <ErrorState

@@ -22,6 +22,7 @@ import {
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { ErrorState } from '@/components/common/ErrorState';
+import { WalletAnalysisSkeleton } from '@/components/common/Skeleton';
 import { RiskScoreCard } from '@/components/wallet/RiskScoreCard';
 import { InsightCard } from '@/components/wallet/InsightCard';
 import { BehavioralTimeline } from '@/components/charts/BehavioralTimeline';
@@ -149,11 +150,11 @@ export function WalletResultPage() {
 
   if (loading) {
     return (
-      <DashboardLayout title="Wallet Analysis Result">
-        <div className="space-y-4">
-          <div className="h-36 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]" />
-          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-[#263449] dark:bg-[#172033]" />
-        </div>
+      <DashboardLayout
+        title="Wallet Analysis Result"
+        subtitle="Loading behavioral risk profile and transaction intelligence"
+      >
+        <WalletAnalysisSkeleton />
       </DashboardLayout>
     );
   }

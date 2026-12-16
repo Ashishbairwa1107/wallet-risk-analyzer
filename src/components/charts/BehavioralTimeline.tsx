@@ -50,6 +50,7 @@ import {
 import { formatDateShort, formatDateTime, formatEth } from '@/utils/formatters';
 import { getNetworkMeta } from '@/utils/validators';
 import { EmptyState } from '@/components/common/EmptyState';
+import { BehavioralTimelineSkeleton } from '@/components/common/Skeleton';
 import { BehavioralEventDetailPanel } from './BehavioralEventDetailPanel';
 
 type ChartViewMode = 'overview' | 'direction' | 'intensity';
@@ -528,10 +529,7 @@ export function BehavioralTimeline({
 
       {/* Main Chart Area (Loading / Error / Empty / Chart) */}
       {loading ? (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-6 dark:border-[#263449] dark:bg-[#111827]">
-          <div className="h-4 w-48 animate-pulse rounded bg-slate-200 dark:bg-[#263449]" />
-          <div className="h-72 w-full animate-pulse rounded-lg bg-slate-200/70 dark:bg-[#172033]" />
-        </div>
+        <BehavioralTimelineSkeleton />
       ) : apiError ? (
         <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/5 p-5 text-xs dark:bg-red-500/10 sm:flex-row sm:items-center">
           <div className="flex items-start gap-2.5">

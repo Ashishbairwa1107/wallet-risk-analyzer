@@ -47,7 +47,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
 import { Pagination } from '@/components/common/Pagination';
-import { Skeleton } from '@/components/common/Skeleton';
+import { WalletIntelligenceProfileSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
 import { useSettings } from '@/context/SettingsContext';
 import { useWatchlist } from '@/context/WatchlistContext';
@@ -585,17 +585,7 @@ export function WalletIntelligenceProfilePage() {
         )}
 
         {/* Loading / Error / Empty States */}
-        {(loading || generating) && (
-          <div className="space-y-4">
-            <Skeleton className="h-28 w-full rounded-xl" />
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {[1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-24 w-full rounded-xl" />
-              ))}
-            </div>
-            <Skeleton className="h-72 w-full rounded-xl" />
-          </div>
-        )}
+        {(loading || generating) && <WalletIntelligenceProfileSkeleton />}
 
         {error && !loading && !generating && (
           <ErrorState

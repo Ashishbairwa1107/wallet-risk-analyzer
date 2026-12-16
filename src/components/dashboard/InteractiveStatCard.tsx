@@ -213,24 +213,27 @@ export function InteractiveStatCard({
   if (loading) {
     return (
       <div
+        role="status"
         aria-busy="true"
+        aria-live="polite"
         aria-label={`Loading ${title}`}
-        className={`relative flex h-full min-h-[150px] flex-col justify-between overflow-hidden rounded-[20px] border p-5 shadow-card dark:shadow-card-dark ${style.card}`}
+        className={`wra-skeleton-container relative flex h-full min-h-[150px] flex-col justify-between overflow-hidden rounded-[20px] border p-5 shadow-card dark:shadow-card-dark ${style.card}`}
       >
+        <span className="sr-only">Loading {title}</span>
         <div
           aria-hidden="true"
           className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${style.topBar} opacity-50`}
         />
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-2.5">
-            <Skeleton className="h-3 w-28" />
-            <Skeleton className="h-8 w-16" />
+            <Skeleton height={12} width={112} borderRadius={6} />
+            <Skeleton height={32} width={64} borderRadius={8} />
           </div>
-          <Skeleton className="h-11 w-11 rounded-xl" />
+          <Skeleton width={44} height={44} borderRadius={12} />
         </div>
         <div className="mt-4 flex items-center justify-between border-t border-slate-200/60 pt-2.5 dark:border-white/[0.06]">
-          <Skeleton className="h-3 w-32" />
-          <Skeleton className="h-4 w-12 rounded-full" />
+          <Skeleton height={12} width={128} borderRadius={6} />
+          <Skeleton height={16} width={48} borderRadius={9999} />
         </div>
       </div>
     );

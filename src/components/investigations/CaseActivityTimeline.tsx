@@ -1,6 +1,7 @@
 import { Clock, ShieldCheck } from 'lucide-react';
 import { InvestigationActivityItem } from '@/types/investigation';
 import { EmptyState } from '@/components/common/EmptyState';
+import { SkeletonList, SkeletonRegion } from '@/components/common/Skeleton';
 import { formatDateTime } from '@/utils/formatters';
 
 interface CaseActivityTimelineProps {
@@ -11,9 +12,9 @@ interface CaseActivityTimelineProps {
 export function CaseActivityTimeline({ events, loading = false }: CaseActivityTimelineProps) {
   if (loading) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-xs text-slate-500 dark:border-[#263449] dark:bg-[#172033] dark:text-[#94A3B8]">
-        Loading append-only investigation activity timeline...
-      </div>
+      <SkeletonRegion label="Loading investigation activity timeline">
+        <SkeletonList items={4} variant="timeline" showHeader />
+      </SkeletonRegion>
     );
   }
 
