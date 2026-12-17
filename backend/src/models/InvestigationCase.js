@@ -512,6 +512,9 @@ investigationCaseSchema.index({ userId: 1, updatedAt: -1 });
 investigationCaseSchema.index({ userId: 1, status: 1 });
 investigationCaseSchema.index({ userId: 1, priority: 1 });
 investigationCaseSchema.index({ userId: 1, isDeleted: 1, createdAt: -1 });
+investigationCaseSchema.index({ userId: 1, isDeleted: 1, title: 1 });
+investigationCaseSchema.index({ userId: 1, isDeleted: 1, 'wallets.walletAddress': 1 });
+investigationCaseSchema.index({ userId: 1, isDeleted: 1, 'transactions.transactionHash': 1 });
 
 module.exports = mongoose.model('InvestigationCase', investigationCaseSchema);
 module.exports.CASE_PRIORITIES = CASE_PRIORITIES;

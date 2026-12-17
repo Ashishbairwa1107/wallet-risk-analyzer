@@ -62,5 +62,6 @@ const watchlistSchema = new mongoose.Schema(
 // Prevent duplicate wallet entries per user and blockchain network
 watchlistSchema.index({ userId: 1, walletAddress: 1, blockchain: 1 }, { unique: true });
 watchlistSchema.index({ userId: 1, createdAt: -1 });
+watchlistSchema.index({ userId: 1, label: 1 });
 
 module.exports = mongoose.model('Watchlist', watchlistSchema);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
@@ -80,13 +80,37 @@ type WorkspaceTab =
   | 'activity'
   | 'reports';
 
+const VALID_TABS: WorkspaceTab[] = [
+  'overview',
+  'wallets',
+  'transactions',
+  'fundFlow',
+  'relationships',
+  'contracts',
+  'evidence',
+  'notes',
+  'activity',
+  'reports',
+];
+
 export function InvestigationDetailsPage() {
   const { caseId = '' } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { useDemoMode } = useSettings();
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
+  const tabParam = searchParams.get('tab') as WorkspaceTab | null;
+  const initialTab: WorkspaceTab =
+    tabParam && VALID_TABS.includes(tabParam) ? tabParam : 'overview';
+
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
+
+  useEffect(() => {
+    if (tabParam && VALID_TABS.includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
   const [caseData, setCaseData] = useState<InvestigationCaseDetail | null>(null);
   const [activity, setActivity] = useState<InvestigationActivityItem[]>([]);
   const [reports, setReports] = useState<InvestigationReportRecord[]>([]);

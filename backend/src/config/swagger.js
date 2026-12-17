@@ -839,6 +839,27 @@ const options = {
           responses: { 200: { description: 'Detected interaction patterns' } },
         },
       },
+      '/api/search': {
+        get: {
+          tags: ['Global Search'],
+          summary: 'Search across authenticated user wallets, transactions, investigation cases, and wallet analyses',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          parameters: [
+            { name: 'q', in: 'query', required: true, schema: { type: 'string', minLength: 2 } },
+            { name: 'type', in: 'query', schema: { type: 'string', enum: ['all', 'wallet', 'transaction', 'case', 'analysis'], default: 'all' } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', default: 5 } },
+            { name: 'chain', in: 'query', schema: { type: 'string', enum: ['all', 'ethereum', 'polygon', 'arbitrum', 'bsc'] } },
+            { name: 'riskCategory', in: 'query', schema: { type: 'string', enum: ['all', 'Low', 'Medium', 'High', 'Critical'] } },
+            { name: 'status', in: 'query', schema: { type: 'string' } },
+          ],
+          responses: {
+            200: { description: 'Categorized global search results' },
+            400: { description: 'Invalid or too-short search query' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
     },
   },
   apis: [],

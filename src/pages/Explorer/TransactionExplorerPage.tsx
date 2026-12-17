@@ -179,7 +179,11 @@ export function TransactionExplorerPage() {
         thresholds: settings.riskThresholds,
       });
       setTransactions(data);
-      setSelectedTx((prev) => prev ?? data[0] ?? null);
+      const targetTxHash = searchParams.get('txHash')?.trim().toLowerCase();
+      const matchedTx = targetTxHash
+        ? data.find((tx) => tx.hash.toLowerCase() === targetTxHash) ?? null
+        : null;
+      setSelectedTx((prev) => matchedTx ?? prev ?? data[0] ?? null);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to load observed transactions.'
@@ -193,6 +197,15 @@ export function TransactionExplorerPage() {
     loadTransactions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useDemoMode, settings.riskThresholds]);
+
+  useEffect(() => {
+    const targetTxHash = searchParams.get('txHash')?.trim().toLowerCase();
+    if (!targetTxHash || transactions.length === 0) return;
+    const matchedTx = transactions.find((tx) => tx.hash.toLowerCase() === targetTxHash);
+    if (matchedTx) {
+      setSelectedTx(matchedTx);
+    }
+  }, [searchParams, transactions]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

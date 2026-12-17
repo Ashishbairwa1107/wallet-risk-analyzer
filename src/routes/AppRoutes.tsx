@@ -22,6 +22,7 @@ import { ExplainableAIPage } from '@/pages/ExplainableAI/ExplainableAIPage';
 import { InvestigationDashboard } from '@/pages/Investigations/InvestigationDashboard';
 import { CreateInvestigationPage } from '@/pages/Investigations/CreateInvestigationPage';
 import { InvestigationDetailsPage } from '@/pages/Investigations/InvestigationDetailsPage';
+import { SearchResultsPage } from '@/pages/Search/SearchResultsPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
 export function AppRoutes() {
@@ -221,6 +222,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <SettingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/search"
+        element={
+          <ProtectedRoute>
+            <SearchResultsPage />
           </ProtectedRoute>
         }
       />
