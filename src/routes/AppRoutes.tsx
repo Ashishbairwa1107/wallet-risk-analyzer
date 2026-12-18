@@ -10,6 +10,7 @@ import { FundFlowTracingPage } from '@/pages/FundFlow/FundFlowTracingPage';
 import { SuspiciousWalletsPage } from '@/pages/SuspiciousWallets/SuspiciousWalletsPage';
 import { HistoryPage } from '@/pages/History/HistoryPage';
 import { ComparePage } from '@/pages/Compare/ComparePage';
+import { WalletComparisonPage } from '@/pages/WalletComparison/WalletComparisonPage';
 import { ReportsPage } from '@/pages/Reports/ReportsPage';
 import { SettingsPage } from '@/pages/Settings/SettingsPage';
 import { TransactionExplorerPage } from '@/pages/Explorer/TransactionExplorerPage';
@@ -198,6 +199,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <ComparePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/wallet-comparison"
+        element={
+          <ProtectedRoute>
+            <WalletComparisonPage />
           </ProtectedRoute>
         }
       />

@@ -117,7 +117,7 @@ const NAV_GROUPS: { heading: string; items: NavItemConfig[] }[] = [
       { to: '/fund-flow', label: 'Fund Flow Tracing', icon: GitBranch, color: 'orange' },
       { to: '/suspicious-wallets', label: 'Suspicious Wallet Detection', icon: Network, color: 'pink' },
       { to: '/transactions', label: 'Tx Explorer', icon: ArrowLeftRight, color: 'cyan' },
-      { to: '/compare', label: 'Compare Wallets', icon: GitCompare, color: 'purple' },
+      { to: '/wallet-comparison', label: 'Wallet Comparison', icon: GitCompare, color: 'amber' },
     ],
   },
   {
