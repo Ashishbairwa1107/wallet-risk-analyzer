@@ -8,6 +8,7 @@ import { WalletResultPage } from '@/pages/WalletResult/WalletResultPage';
 import { WalletIntelligenceProfilePage } from '@/pages/WalletIntelligenceProfile/WalletIntelligenceProfilePage';
 import { FundFlowTracingPage } from '@/pages/FundFlow/FundFlowTracingPage';
 import { SuspiciousWalletsPage } from '@/pages/SuspiciousWallets/SuspiciousWalletsPage';
+import { AdvancedNetworkVisualization } from '@/pages/NetworkVisualization/AdvancedNetworkVisualization';
 import { HistoryPage } from '@/pages/History/HistoryPage';
 import { ComparePage } from '@/pages/Compare/ComparePage';
 import { WalletComparisonPage } from '@/pages/WalletComparison/WalletComparisonPage';
@@ -143,6 +144,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <SuspiciousWalletsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/network-visualization"
+        element={
+          <ProtectedRoute>
+            <AdvancedNetworkVisualization />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/network-visualization/:address"
+        element={
+          <ProtectedRoute>
+            <AdvancedNetworkVisualization />
           </ProtectedRoute>
         }
       />

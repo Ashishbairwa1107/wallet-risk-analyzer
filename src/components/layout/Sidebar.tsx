@@ -21,6 +21,7 @@ import {
   Settings,
   ShieldCheck,
   UserCheck,
+  Waypoints,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -116,6 +117,7 @@ const NAV_GROUPS: { heading: string; items: NavItemConfig[] }[] = [
       { to: '/intelligence-profile', label: 'Intelligence Profile', icon: UserCheck, color: 'cyan' },
       { to: '/fund-flow', label: 'Fund Flow Tracing', icon: GitBranch, color: 'orange' },
       { to: '/suspicious-wallets', label: 'Suspicious Wallet Detection', icon: Network, color: 'pink' },
+      { to: '/network-visualization', label: 'Network Visualization', icon: Waypoints, color: 'amber' },
       { to: '/transactions', label: 'Tx Explorer', icon: ArrowLeftRight, color: 'cyan' },
       { to: '/wallet-comparison', label: 'Wallet Comparison', icon: GitCompare, color: 'amber' },
     ],

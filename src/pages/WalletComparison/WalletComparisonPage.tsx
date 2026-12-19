@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   BookmarkCheck,
   FolderOpen,
@@ -58,8 +59,15 @@ import { formatDateTime } from '@/utils/formatters';
 export function WalletComparisonPage() {
   const { useDemoMode, setUseDemoMode } = useSettings();
   const { items: watchlistItems } = useWatchlist();
+  const location = useLocation();
 
-  const [selectedWallets, setSelectedWallets] = useState<ComparisonWalletInput[]>([]);
+  const [selectedWallets, setSelectedWallets] = useState<ComparisonWalletInput[]>(() => {
+    const state = location.state as { wallets?: ComparisonWalletInput[] } | null;
+    if (state?.wallets && Array.isArray(state.wallets) && state.wallets.length > 0) {
+      return state.wallets.slice(0, 4);
+    }
+    return [];
+  });
   const [historyItems, setHistoryItems] = useState<AnalysisHistoryItem[]>([]);
   const [loadingSources, setLoadingSources] = useState(false);
 
