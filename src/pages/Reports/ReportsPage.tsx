@@ -117,6 +117,15 @@ export function ReportsPage() {
           title="Exportable Risk Assessment Reports"
           description="Generate, preview, and download structured PDF risk reports with transaction summaries and research disclaimers."
           accent="cyan"
+          actions={
+            <button
+              type="button"
+              onClick={() => navigate('/report-center')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFC400] px-3.5 py-2 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-[#FFBF00]"
+            >
+              Open Advanced Report Center
+            </button>
+          }
         />
 
         {useDemoMode && (

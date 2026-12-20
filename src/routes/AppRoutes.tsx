@@ -13,6 +13,7 @@ import { HistoryPage } from '@/pages/History/HistoryPage';
 import { ComparePage } from '@/pages/Compare/ComparePage';
 import { WalletComparisonPage } from '@/pages/WalletComparison/WalletComparisonPage';
 import { ReportsPage } from '@/pages/Reports/ReportsPage';
+import { ReportCenterPage } from '@/pages/ReportCenter/ReportCenterPage';
 import { SettingsPage } from '@/pages/Settings/SettingsPage';
 import { TransactionExplorerPage } from '@/pages/Explorer/TransactionExplorerPage';
 import { WatchlistPage } from '@/pages/Watchlist/WatchlistPage';
@@ -232,6 +233,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <ReportsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/report-center"
+        element={
+          <ProtectedRoute>
+            <ReportCenterPage />
           </ProtectedRoute>
         }
       />

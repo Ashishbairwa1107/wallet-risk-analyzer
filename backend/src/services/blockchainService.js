@@ -525,6 +525,21 @@ async function fetchTransactionByHash(txHash, chain = 'ethereum') {
       const blockNumber = tx.blockNumber ? Number.parseInt(tx.blockNumber, 16) : null;
       const weiBig = tx.value ? Number(BigInt(tx.value)) : 0;
       const value = Number.isFinite(weiBig) ? Number((weiBig / WEI_PER_ETH).toFixed(8)) : null;
+      const gasLimit = tx.gas ? Number.parseInt(tx.gas, 16) : null;
+      const gasUsed = receipt?.gasUsed ? Number.parseInt(receipt.gasUsed, 16) : null;
+      const gasPriceWeiHex = receipt?.effectiveGasPrice || tx.gasPrice || null;
+      const gasPriceWei = gasPriceWeiHex ? Number(BigInt(gasPriceWeiHex)) : null;
+      const gasPriceGwei =
+        gasPriceWei !== null && Number.isFinite(gasPriceWei)
+          ? Number((gasPriceWei / 1e9).toFixed(4))
+          : null;
+      const transactionFeeEth =
+        gasUsed !== null &&
+        Number.isFinite(gasUsed) &&
+        gasPriceWei !== null &&
+        Number.isFinite(gasPriceWei)
+          ? Number(((gasUsed * gasPriceWei) / WEI_PER_ETH).toFixed(8))
+          : null;
       const status =
         receipt?.status === '0x0'
           ? 'failed'
@@ -544,6 +559,10 @@ async function fetchTransactionByHash(txHash, chain = 'ethereum') {
           timestamp,
           status,
           blockNumber: Number.isNaN(blockNumber) ? null : blockNumber,
+          gasLimit: Number.isNaN(gasLimit) ? null : gasLimit,
+          gasUsed: Number.isNaN(gasUsed) ? null : gasUsed,
+          gasPriceGwei,
+          transactionFeeEth,
         },
       };
     }
@@ -600,6 +619,21 @@ async function fetchTransactionByHash(txHash, chain = 'ethereum') {
       const blockNumber = tx.blockNumber ? Number.parseInt(tx.blockNumber, 16) : null;
       const weiBig = tx.value ? Number(BigInt(tx.value)) : 0;
       const value = Number.isFinite(weiBig) ? Number((weiBig / WEI_PER_ETH).toFixed(8)) : null;
+      const gasLimit = tx.gas ? Number.parseInt(tx.gas, 16) : null;
+      const gasUsed = receipt?.gasUsed ? Number.parseInt(receipt.gasUsed, 16) : null;
+      const gasPriceWeiHex = receipt?.effectiveGasPrice || tx.gasPrice || null;
+      const gasPriceWei = gasPriceWeiHex ? Number(BigInt(gasPriceWeiHex)) : null;
+      const gasPriceGwei =
+        gasPriceWei !== null && Number.isFinite(gasPriceWei)
+          ? Number((gasPriceWei / 1e9).toFixed(4))
+          : null;
+      const transactionFeeEth =
+        gasUsed !== null &&
+        Number.isFinite(gasUsed) &&
+        gasPriceWei !== null &&
+        Number.isFinite(gasPriceWei)
+          ? Number(((gasUsed * gasPriceWei) / WEI_PER_ETH).toFixed(8))
+          : null;
       const status =
         receipt?.status === '0x0'
           ? 'failed'
@@ -619,6 +653,10 @@ async function fetchTransactionByHash(txHash, chain = 'ethereum') {
           timestamp,
           status,
           blockNumber: Number.isNaN(blockNumber) ? null : blockNumber,
+          gasLimit: Number.isNaN(gasLimit) ? null : gasLimit,
+          gasUsed: Number.isNaN(gasUsed) ? null : gasUsed,
+          gasPriceGwei,
+          transactionFeeEth,
         },
       };
     }

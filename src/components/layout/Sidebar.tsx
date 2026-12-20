@@ -128,7 +128,8 @@ const NAV_GROUPS: { heading: string; items: NavItemConfig[] }[] = [
       { to: '/watchlist', label: 'Wallet Watchlist', icon: Bookmark, color: 'green', showWatchCount: true },
       { to: '/notifications', label: 'Notifications', icon: Bell, color: 'amber', showUnreadCount: true },
       { to: '/history', label: 'Analysis History', icon: History, color: 'blue' },
-      { to: '/reports', label: 'PDF Reports', icon: FileText, color: 'cyan' },
+      { to: '/report-center', label: 'Report Center', icon: FileText, color: 'amber' },
+      { to: '/reports', label: 'Legacy PDF Reports', icon: FileText, color: 'cyan' },
     ],
   },
   {

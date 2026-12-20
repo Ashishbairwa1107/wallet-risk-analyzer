@@ -13,6 +13,7 @@ const walletRoutes = require('./routes/walletRoutes');
 const intelligenceProfileRoutes = require('./routes/intelligenceProfileRoutes');
 const compareRoutes = require('./routes/compareRoutes');
 const reportRoutes = require('./routes/reportRoutes');
+const reportCenterRoutes = require('./routes/reportCenterRoutes');
 const historyRoutes = require('./routes/historyRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const watchlistRoutes = require('./routes/watchlistRoutes');
@@ -50,7 +51,13 @@ app.use(
       return callback(new Error(`Origin ${origin} is not allowed by CORS policy.`));
     },
     credentials: true,
-    exposedHeaders: ['X-Total-Count', 'X-Page', 'X-Limit', 'Content-Disposition'],
+    exposedHeaders: [
+      'X-Total-Count',
+      'X-Page',
+      'X-Limit',
+      'Content-Disposition',
+      'X-Report-SHA256',
+    ],
   })
 );
 
@@ -120,6 +127,7 @@ app.use('/api/wallet-relationships', walletRelationshipRoutes);
 app.use('/api/wallet-comparison', walletComparisonRoutes);
 app.use('/api/network-visualization', networkVisualizationRoutes);
 app.use('/api/investigations', investigationRoutes);
+app.use('/api/reports', reportCenterRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/wallet', intelligenceProfileRoutes);
