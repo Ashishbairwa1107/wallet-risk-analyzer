@@ -4,6 +4,11 @@ const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-router.get('/metrics', protect, dashboardController.getDashboardMetrics);
+router.use(protect);
+
+router.get('/metrics', dashboardController.getDashboardMetrics);
+router.get('/preferences', dashboardController.getDashboardPreferences);
+router.put('/preferences', dashboardController.updateDashboardPreferences);
+router.post('/preferences/reset', dashboardController.resetDashboardPreferences);
 
 module.exports = router;

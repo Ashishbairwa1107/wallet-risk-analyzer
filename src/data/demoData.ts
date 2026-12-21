@@ -792,6 +792,29 @@ export const DEMO_DASHBOARD_METRICS: DashboardMetrics = {
     { day: 'Nov 30', volumeEth: 128.5, txCount: 46 },
     { day: 'Dec 01', volumeEth: 118.0, txCount: 39 },
   ],
+  incomingVsOutgoing: (() => {
+    const byDate = new Map<
+      string,
+      { date: string; incomingTx: number; outgoingTx: number; incomingEth: number; outgoingEth: number }
+    >();
+    for (const analysis of Object.values(DEMO_ANALYSES)) {
+      for (const pt of analysis.timeline) {
+        const current = byDate.get(pt.date) ?? {
+          date: pt.date,
+          incomingTx: 0,
+          outgoingTx: 0,
+          incomingEth: 0,
+          outgoingEth: 0,
+        };
+        current.incomingTx += pt.incomingCount;
+        current.outgoingTx += pt.outgoingCount;
+        current.incomingEth = Number((current.incomingEth + pt.incomingEth).toFixed(4));
+        current.outgoingEth = Number((current.outgoingEth + pt.outgoingEth).toFixed(4));
+        byDate.set(pt.date, current);
+      }
+    }
+    return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  })(),
   dataSource: 'demo',
 };
 

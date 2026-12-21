@@ -1,6 +1,33 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
+const dashboardLayoutItemSchema = new mongoose.Schema(
+  {
+    widgetId: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    visible: {
+      type: Boolean,
+      required: true,
+      default: true,
+    },
+    order: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    size: {
+      type: String,
+      enum: ['small', 'medium', 'large'],
+      required: true,
+      default: 'small',
+    },
+  },
+  { _id: false }
+);
+
 const userSchema = new mongoose.Schema(
   {
     fullName: {
@@ -47,6 +74,16 @@ const userSchema = new mongoose.Schema(
       reportGenerated: {
         type: Boolean,
         default: true,
+      },
+    },
+    dashboardPreferences: {
+      layout: {
+        type: [dashboardLayoutItemSchema],
+        default: undefined,
+      },
+      updatedAt: {
+        type: Date,
+        default: null,
       },
     },
   },

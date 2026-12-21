@@ -264,6 +264,13 @@ export interface DashboardMetrics {
   riskDistribution: { name: RiskCategory; value: number; color: string }[];
   activityTrend: { date: string; totalAnalyses: number; flaggedIndicators: number }[];
   volumeByDay: { day: string; volumeEth: number; txCount: number }[];
+  incomingVsOutgoing?: {
+    date: string;
+    incomingTx: number;
+    outgoingTx: number;
+    incomingEth: number;
+    outgoingEth: number;
+  }[];
   dataSource: 'backend' | 'demo';
 }
 
