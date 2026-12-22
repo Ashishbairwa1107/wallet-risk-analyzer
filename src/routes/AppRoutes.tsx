@@ -7,6 +7,7 @@ import { AnalyzeWalletPage } from '@/pages/AnalyzeWallet/AnalyzeWalletPage';
 import { WalletResultPage } from '@/pages/WalletResult/WalletResultPage';
 import { WalletIntelligenceProfilePage } from '@/pages/WalletIntelligenceProfile/WalletIntelligenceProfilePage';
 import { FundFlowTracingPage } from '@/pages/FundFlow/FundFlowTracingPage';
+import { MultiHopInvestigationPage } from '@/pages/MultiHopInvestigation/MultiHopInvestigationPage';
 import { SuspiciousWalletsPage } from '@/pages/SuspiciousWallets/SuspiciousWalletsPage';
 import { AdvancedNetworkVisualization } from '@/pages/NetworkVisualization/AdvancedNetworkVisualization';
 import { HistoryPage } from '@/pages/History/HistoryPage';
@@ -129,6 +130,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <FundFlowTracingPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/multi-hop-investigation"
+        element={
+          <ProtectedRoute>
+            <MultiHopInvestigationPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/multi-hop-investigation/:investigationId"
+        element={
+          <ProtectedRoute>
+            <MultiHopInvestigationPage />
           </ProtectedRoute>
         }
       />
