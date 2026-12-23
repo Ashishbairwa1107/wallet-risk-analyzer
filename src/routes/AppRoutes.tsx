@@ -17,6 +17,7 @@ import { ReportsPage } from '@/pages/Reports/ReportsPage';
 import { ReportCenterPage } from '@/pages/ReportCenter/ReportCenterPage';
 import { SettingsPage } from '@/pages/Settings/SettingsPage';
 import { TransactionExplorerPage } from '@/pages/Explorer/TransactionExplorerPage';
+import { TransactionTimelinePage } from '@/pages/TransactionTimeline/TransactionTimelinePage';
 import { WatchlistPage } from '@/pages/Watchlist/WatchlistPage';
 import { WatchlistDetailPage } from '@/pages/Watchlist/WatchlistDetailPage';
 import { NotificationsPage } from '@/pages/Notifications/NotificationsPage';
@@ -202,6 +203,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <TransactionExplorerPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/transaction-timeline"
+        element={
+          <ProtectedRoute>
+            <TransactionTimelinePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/transaction-timeline/:walletAddress"
+        element={
+          <ProtectedRoute>
+            <TransactionTimelinePage />
           </ProtectedRoute>
         }
       />

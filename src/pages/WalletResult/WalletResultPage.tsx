@@ -6,6 +6,7 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Brain,
+  CalendarClock,
   Check,
   Copy,
   Download,
@@ -273,6 +274,14 @@ export function WalletResultPage() {
             >
               <UserCheck className="h-3.5 w-3.5" />
               Intelligence Profile
+            </Link>
+
+            <Link
+              to={`/transaction-timeline?address=${encodeURIComponent(result.walletAddress)}&chain=${result.chain}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/20 dark:text-amber-300"
+            >
+              <CalendarClock className="h-3.5 w-3.5" />
+              Transaction Timeline
             </Link>
 
             <Link

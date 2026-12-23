@@ -69,6 +69,7 @@ transactionSchema.index({ analysisId: 1, timestamp: -1 });
 transactionSchema.index({ analysisId: 1, transactionHash: 1 }, { unique: true });
 transactionSchema.index({ analysisId: 1, status: 1, timestamp: -1 });
 transactionSchema.index({ fromAddress: 1, toAddress: 1 });
+transactionSchema.index({ fromAddress: 1, timestamp: -1 });
 transactionSchema.index({ toAddress: 1, timestamp: -1 });
 
 module.exports = mongoose.model('Transaction', transactionSchema);
