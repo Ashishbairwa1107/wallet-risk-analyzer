@@ -54,6 +54,26 @@ const env = {
   ),
   RATE_LIMIT_WINDOW_MS: parseInteger(process.env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
   RATE_LIMIT_MAX_REQUESTS: parseInteger(process.env.RATE_LIMIT_MAX_REQUESTS, 150),
+
+  // AI Investigation Assistant (LLM Provider Configuration - backend only)
+  AI_PROVIDER: (process.env.AI_PROVIDER || '').trim().toLowerCase(),
+  AI_API_KEY: (process.env.AI_API_KEY || '').trim(),
+  AI_MODEL: (process.env.AI_MODEL || '').trim(),
+  AI_BASE_URL: (process.env.AI_BASE_URL || '').trim().replace(/\/+$/, ''),
+  AI_TIMEOUT_MS: Math.min(Math.max(parseInteger(process.env.AI_TIMEOUT_MS, 30000), 2000), 120000),
+  AI_MAX_CONTEXT_CHARS: Math.min(
+    Math.max(parseInteger(process.env.AI_MAX_CONTEXT_CHARS, 24000), 4000),
+    60000
+  ),
+  AI_MAX_OUTPUT_TOKENS: Math.min(
+    Math.max(parseInteger(process.env.AI_MAX_OUTPUT_TOKENS, 1400), 256),
+    4096
+  ),
+  AI_RATE_LIMIT_WINDOW_MS: parseInteger(process.env.AI_RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
+  AI_RATE_LIMIT_MAX_REQUESTS: Math.min(
+    Math.max(parseInteger(process.env.AI_RATE_LIMIT_MAX_REQUESTS, 30), 5),
+    300
+  ),
 };
 
 module.exports = env;

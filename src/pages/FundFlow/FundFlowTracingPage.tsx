@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -12,6 +12,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldAlert,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -425,6 +426,14 @@ export function FundFlowTracingPage() {
                     <RefreshCw className={`h-3.5 w-3.5 ${tracing ? 'animate-spin' : ''}`} />
                     Refresh Trace
                   </button>
+
+                  <Link
+                    to={`/ai-investigation-assistant?wallet=${encodeURIComponent(traceResult.sourceWallet)}&chain=${traceResult.blockchain}&source=fund_flow`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Ask AI Assistant
+                  </Link>
 
                   <button
                     type="button"

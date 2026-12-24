@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Network,
   NotebookPen,
+  Sparkles,
   Wallet,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -246,7 +247,14 @@ export function InvestigationDetailsPage() {
           </Link>
 
           {caseData && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to={`/ai-investigation-assistant?caseId=${encodeURIComponent(caseData.caseId)}&source=investigation_case`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-300"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Ask AI About Case
+              </Link>
               <CaseStatusBadge status={caseData.status} />
               <CasePriorityBadge priority={caseData.priority} />
             </div>

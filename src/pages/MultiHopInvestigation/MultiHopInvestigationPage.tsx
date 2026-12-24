@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
   Briefcase,
@@ -9,6 +9,7 @@ import {
   Loader2,
   Route,
   SearchX,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -536,6 +537,13 @@ export function MultiHopInvestigationPage() {
               </button>
               {result && (
                 <>
+                  <Link
+                    to={`/ai-investigation-assistant?wallet=${encodeURIComponent(result.sourceWallet)}&chain=${result.blockchain}&source=multi_hop_investigation`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-300"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Ask AI Assistant
+                  </Link>
                   <button
                     type="button"
                     onClick={() => setShowSaveModal(true)}

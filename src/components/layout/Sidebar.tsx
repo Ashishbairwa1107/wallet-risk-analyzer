@@ -22,6 +22,7 @@ import {
   SearchCheck,
   Settings,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   Waypoints,
   X,
@@ -113,6 +114,7 @@ const NAV_GROUPS: { heading: string; items: NavItemConfig[] }[] = [
     heading: 'Investigation',
     items: [
       { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, color: 'blue' },
+      { to: '/ai-investigation-assistant', label: 'AI Assistant', icon: Sparkles, color: 'amber' },
       { to: '/investigations', label: 'Investigation Cases', icon: Briefcase, color: 'pink' },
       { to: '/analyze', label: 'Analyze Wallet', icon: SearchCheck, color: 'blue' },
       { to: '/contracts', label: 'Smart Contracts', icon: FileCode2, color: 'amber' },

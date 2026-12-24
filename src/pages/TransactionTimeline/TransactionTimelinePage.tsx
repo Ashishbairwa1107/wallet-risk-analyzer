@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import {
   AlertTriangle,
   CalendarClock,
@@ -271,15 +271,24 @@ export function TransactionTimelinePage() {
           accent="amber"
           actions={
             activeWallet && (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => loadTimeline(activeWallet, chain, page, true)}
-                className="wra-btn-secondary"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                Refresh Data
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={`/ai-investigation-assistant?wallet=${encodeURIComponent(activeWallet)}&chain=${chain}&source=transaction_timeline`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-300"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Ask AI Assistant
+                </Link>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => loadTimeline(activeWallet, chain, page, true)}
+                  className="wra-btn-secondary"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                  Refresh Data
+                </button>
+              </div>
             )
           }
         />

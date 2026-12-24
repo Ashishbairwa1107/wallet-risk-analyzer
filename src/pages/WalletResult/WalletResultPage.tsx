@@ -17,6 +17,7 @@ import {
   Layers,
   PlusCircle,
   Scale,
+  Sparkles,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -267,6 +268,14 @@ export function WalletResultPage() {
               <Brain className="h-3.5 w-3.5" />
               Explain This Risk Score
             </button>
+
+            <Link
+              to={`/ai-investigation-assistant?wallet=${encodeURIComponent(result.walletAddress)}&chain=${result.chain}&analysisId=${encodeURIComponent(result.analysisId)}&source=wallet_analysis`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/70 bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-300"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Ask AI Assistant
+            </Link>
 
             <Link
               to={`/intelligence-profile?address=${encodeURIComponent(result.walletAddress)}&chain=${result.chain}&autorun=1`}

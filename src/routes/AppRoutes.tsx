@@ -27,6 +27,7 @@ import { ExplainableAIPage } from '@/pages/ExplainableAI/ExplainableAIPage';
 import { InvestigationDashboard } from '@/pages/Investigations/InvestigationDashboard';
 import { CreateInvestigationPage } from '@/pages/Investigations/CreateInvestigationPage';
 import { InvestigationDetailsPage } from '@/pages/Investigations/InvestigationDetailsPage';
+import { AIInvestigationAssistantPage } from '@/pages/AIInvestigation/AIInvestigationAssistantPage';
 import { SearchResultsPage } from '@/pages/Search/SearchResultsPage';
 import { ProtectedRoute } from './ProtectedRoute';
 
@@ -43,6 +44,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/ai-investigation-assistant"
+        element={
+          <ProtectedRoute>
+            <AIInvestigationAssistantPage />
           </ProtectedRoute>
         }
       />

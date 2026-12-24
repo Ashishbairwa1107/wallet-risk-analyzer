@@ -28,6 +28,7 @@ const networkVisualizationRoutes = require('./routes/networkVisualizationRoutes'
 const investigationRoutes = require('./routes/investigationRoutes');
 const searchRoutes = require('./routes/searchRoutes');
 const transactionTimelineRoutes = require('./routes/transactionTimelineRoutes');
+const aiInvestigationRoutes = require('./routes/aiInvestigationRoutes');
 const { checkMlServiceHealth } = require('./services/mlService');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
@@ -133,6 +134,7 @@ app.use('/api/investigations', investigationRoutes);
 app.use('/api/reports', reportCenterRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/transaction-timeline', transactionTimelineRoutes);
+app.use('/api/ai-investigation', aiInvestigationRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/wallet', intelligenceProfileRoutes);
 app.use('/api/wallet', compareRoutes);
