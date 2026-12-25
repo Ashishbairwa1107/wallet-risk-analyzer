@@ -48,6 +48,10 @@ const generationValidation = [
     .isString()
     .isLength({ max: 180 })
     .withMessage('customTitle cannot exceed 180 characters.'),
+  body('registerIntegrity')
+    .optional()
+    .isBoolean()
+    .withMessage('registerIntegrity must be a boolean.'),
   validateRequest,
 ];
 

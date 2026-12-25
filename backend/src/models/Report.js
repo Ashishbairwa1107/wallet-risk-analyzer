@@ -138,6 +138,12 @@ const reportSchema = new mongoose.Schema(
       type: String,
       default: 'SHA-256',
     },
+    evidenceId: {
+      type: String,
+      trim: true,
+      default: null,
+      index: true,
+    },
     generatedAt: {
       type: Date,
       default: Date.now,
@@ -205,6 +211,7 @@ reportSchema.methods.toClientJSON = function toClientJSON() {
     fileSizeBytes: this.fileSizeBytes ?? null,
     sha256Hash: this.sha256Hash || null,
     hashAlgorithm: this.hashAlgorithm || 'SHA-256',
+    evidenceId: this.evidenceId || null,
     generatedAt: this.generatedAt
       ? new Date(this.generatedAt).toISOString()
       : this.createdAt

@@ -92,6 +92,7 @@ export function ReportGenerationWizard({
     endDate: null,
   });
   const [customTitle, setCustomTitle] = useState<string>('');
+  const [registerIntegrity, setRegisterIntegrity] = useState<boolean>(true);
   const [selectedSections, setSelectedSections] = useState<ReportSectionKey[]>(
     sources.defaultSectionsByType[initialType] || []
   );
@@ -125,6 +126,7 @@ export function ReportGenerationWizard({
     sections: selectedSections,
     dateRange,
     customTitle: customTitle.trim() || undefined,
+    registerIntegrity,
   });
 
   const handleLoadPreview = async () => {
@@ -321,6 +323,8 @@ export function ReportGenerationWizard({
           <ReportPreview
             preview={preview}
             generating={generating}
+            registerIntegrity={registerIntegrity}
+            onRegisterIntegrityChange={setRegisterIntegrity}
             onEditSections={() => setStep(3)}
             onGeneratePdf={handleGeneratePdf}
           />

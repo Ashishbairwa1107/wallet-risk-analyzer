@@ -10,6 +10,8 @@ const {
   getCaseActivity,
   recordActivity,
 } = require('./investigationService');
+const { computeFileSha256 } = require('../utils/evidenceCrypto');
+const { registerFromExistingFile } = require('./evidenceIntegrityService');
 
 function ensureInvestigationReportsDir() {
   const dir = path.join(env.REPORTS_STORAGE_DIR, 'investigations');
@@ -447,6 +449,9 @@ async function generateInvestigationPdfReport(caseIdParam, user) {
     doc.end();
   });
 
+  const fileStats = fs.statSync(filePath);
+  const sha256Hash = await computeFileSha256(filePath);
+
   const reportDoc = await InvestigationReport.create({
     caseObjectId: caseDoc._id,
     caseId: enriched.caseId,
@@ -454,6 +459,9 @@ async function generateInvestigationPdfReport(caseIdParam, user) {
     reportId,
     fileName,
     filePath,
+    fileSizeBytes: fileStats.size,
+    sha256Hash,
+    hashAlgorithm: 'SHA-256',
     reportVersion,
     generatedAt,
     generatedBy: user._id,
@@ -461,6 +469,29 @@ async function generateInvestigationPdfReport(caseIdParam, user) {
     reportStatus: 'generated',
     summarySnapshot: enriched.counts,
   });
+
+  try {
+    const evRecord = await registerFromExistingFile({
+      user,
+      filePath,
+      fileName,
+      title: `Investigation Report ${enriched.caseId} (v${reportVersion})`,
+      description: `Auto-registered investigation case report for ${enriched.caseId}: ${enriched.title}`,
+      category: 'Investigation Report',
+      caseId: enriched.caseId,
+      investigationCaseId: caseDoc._id,
+      reportId,
+      reportVersion,
+      previousEvidenceId: latestReport?.evidenceId || null,
+      source: 'investigation_report',
+    });
+    reportDoc.evidenceId = evRecord.evidenceId;
+    await reportDoc.save();
+  } catch (err) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[Evidence Integrity] Failed to auto-register investigation report:', err.message);
+    }
+  }
 
   await recordActivity({
     caseDoc,
@@ -482,6 +513,10 @@ function formatReportRecord(doc) {
     caseId: doc.caseId,
     fileName: doc.fileName,
     reportVersion: doc.reportVersion,
+    fileSizeBytes: doc.fileSizeBytes ?? null,
+    sha256Hash: doc.sha256Hash || null,
+    hashAlgorithm: doc.hashAlgorithm || 'SHA-256',
+    evidenceId: doc.evidenceId || null,
     generatedAt: new Date(doc.generatedAt).toISOString(),
     generatedBy: doc.generatedBy.toString(),
     generatedByName: doc.generatedByName || 'Investigator',

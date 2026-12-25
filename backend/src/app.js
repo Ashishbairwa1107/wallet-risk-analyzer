@@ -29,6 +29,7 @@ const investigationRoutes = require('./routes/investigationRoutes');
 const searchRoutes = require('./routes/searchRoutes');
 const transactionTimelineRoutes = require('./routes/transactionTimelineRoutes');
 const aiInvestigationRoutes = require('./routes/aiInvestigationRoutes');
+const evidenceIntegrityRoutes = require('./routes/evidenceIntegrityRoutes');
 const { checkMlServiceHealth } = require('./services/mlService');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
@@ -60,6 +61,7 @@ app.use(
       'X-Limit',
       'Content-Disposition',
       'X-Report-SHA256',
+      'X-Evidence-SHA256',
     ],
   })
 );
@@ -135,6 +137,7 @@ app.use('/api/reports', reportCenterRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/transaction-timeline', transactionTimelineRoutes);
 app.use('/api/ai-investigation', aiInvestigationRoutes);
+app.use('/api/evidence-integrity', evidenceIntegrityRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/wallet', intelligenceProfileRoutes);
 app.use('/api/wallet', compareRoutes);

@@ -52,6 +52,23 @@ const env = {
     '../../',
     process.env.REPORTS_STORAGE_DIR || 'reports'
   ),
+  EVIDENCE_STORAGE_DIR: path.resolve(
+    __dirname,
+    '../../',
+    process.env.EVIDENCE_STORAGE_DIR || 'storage/evidence'
+  ),
+  EVIDENCE_MAX_FILE_BYTES: Math.min(
+    Math.max(parseInteger(process.env.EVIDENCE_MAX_FILE_BYTES, 25 * 1024 * 1024), 1024 * 1024),
+    200 * 1024 * 1024
+  ),
+  EVIDENCE_VERIFY_RATE_LIMIT_WINDOW_MS: parseInteger(
+    process.env.EVIDENCE_VERIFY_RATE_LIMIT_WINDOW_MS,
+    15 * 60 * 1000
+  ),
+  EVIDENCE_VERIFY_RATE_LIMIT_MAX_REQUESTS: Math.min(
+    Math.max(parseInteger(process.env.EVIDENCE_VERIFY_RATE_LIMIT_MAX_REQUESTS, 60), 5),
+    500
+  ),
   RATE_LIMIT_WINDOW_MS: parseInteger(process.env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
   RATE_LIMIT_MAX_REQUESTS: parseInteger(process.env.RATE_LIMIT_MAX_REQUESTS, 150),
 

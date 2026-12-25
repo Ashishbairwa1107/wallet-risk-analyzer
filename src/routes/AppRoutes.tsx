@@ -15,6 +15,8 @@ import { ComparePage } from '@/pages/Compare/ComparePage';
 import { WalletComparisonPage } from '@/pages/WalletComparison/WalletComparisonPage';
 import { ReportsPage } from '@/pages/Reports/ReportsPage';
 import { ReportCenterPage } from '@/pages/ReportCenter/ReportCenterPage';
+import { EvidenceIntegrityPage } from '@/pages/EvidenceIntegrity/EvidenceIntegrityPage';
+import { EvidenceIntegrityDetailsPage } from '@/pages/EvidenceIntegrity/EvidenceIntegrityDetailsPage';
 import { SettingsPage } from '@/pages/Settings/SettingsPage';
 import { TransactionExplorerPage } from '@/pages/Explorer/TransactionExplorerPage';
 import { TransactionTimelinePage } from '@/pages/TransactionTimeline/TransactionTimelinePage';
@@ -284,6 +286,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <ReportCenterPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/evidence-integrity"
+        element={
+          <ProtectedRoute>
+            <EvidenceIntegrityPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/evidence-integrity/:id"
+        element={
+          <ProtectedRoute>
+            <EvidenceIntegrityDetailsPage />
           </ProtectedRoute>
         }
       />

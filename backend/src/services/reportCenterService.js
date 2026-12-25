@@ -14,12 +14,21 @@ const {
   computeFileSha256,
   assertPathInsideStorage,
 } = require('./reportPdfService');
+const { hashesEqualConstantTime } = require('../utils/evidenceCrypto');
+const { registerFromExistingFile } = require('./evidenceIntegrityService');
 
 const REPORT_TYPE_PREFIX = {
   wallet_analysis: 'WA',
   transaction_analysis: 'TX',
   fund_flow: 'FF',
   complete_investigation: 'INV',
+};
+
+const REPORT_TYPE_TO_EVIDENCE_CATEGORY = {
+  wallet_analysis: 'Wallet Analysis Report',
+  transaction_analysis: 'Transaction Analysis Report',
+  fund_flow: 'Fund Flow Report',
+  complete_investigation: 'Investigation Report',
 };
 
 function generateUniqueReportId(reportType, version) {
@@ -62,6 +71,7 @@ async function generateReport({
   dateRange,
   previousReportId = null,
   customTitle = '',
+  registerIntegrity = true,
 }) {
   if (!CENTER_REPORT_TYPES.includes(reportType)) {
     throw new AppError(
@@ -143,10 +153,43 @@ async function generateReport({
     reportDoc.sha256Hash = pdfInfo.sha256Hash;
     reportDoc.hashAlgorithm = 'SHA-256';
     reportDoc.errorMessage = null;
+
+    let evidenceRecord = null;
+    if (registerIntegrity) {
+      let previousEvidenceId = null;
+      if (resolvedPreviousId) {
+        const prevReport = await Report.findOne({ reportId: resolvedPreviousId, userId: user._id })
+          .select('evidenceId')
+          .lean();
+        if (prevReport && prevReport.evidenceId) {
+          previousEvidenceId = prevReport.evidenceId;
+        }
+      }
+
+      evidenceRecord = await registerFromExistingFile({
+        user,
+        filePath: pdfInfo.filePath,
+        fileName: pdfInfo.fileName,
+        title: reportTitle,
+        description: `Auto-registered ${REPORT_TYPE_LABELS[reportType]} (${reportId}, v${version}).`,
+        category: REPORT_TYPE_TO_EVIDENCE_CATEGORY[reportType] || 'Investigation Report',
+        caseId: payload.caseId || null,
+        investigationCaseId: payload.sourceType === 'InvestigationCase' ? payload.sourceRefId : null,
+        reportId,
+        reportObjectId: reportDoc._id,
+        reportVersion: version,
+        previousEvidenceId,
+        source: 'report_center',
+      });
+
+      reportDoc.evidenceId = evidenceRecord.evidenceId;
+    }
+
     await reportDoc.save();
 
     return {
       report: reportDoc.toClientJSON(),
+      evidence: evidenceRecord ? evidenceRecord.toClientJSON() : null,
       previewSummary: {
         reportTypeLabel: REPORT_TYPE_LABELS[reportType],
         sectionCount: payload.selectedSections.length,
@@ -330,7 +373,7 @@ async function verifyReportIntegrity(reportIdParam, userId) {
   const computedHash = await computeFileSha256(safePath);
   const stats = fs.statSync(safePath);
   const storedHash = doc.sha256Hash || null;
-  const matches = Boolean(storedHash && computedHash.toLowerCase() === storedHash.toLowerCase());
+  const matches = Boolean(storedHash && hashesEqualConstantTime(computedHash, storedHash));
 
   return {
     reportId: doc.reportId || doc._id.toString(),

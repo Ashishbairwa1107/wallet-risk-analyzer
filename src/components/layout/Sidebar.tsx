@@ -135,6 +135,7 @@ const NAV_GROUPS: { heading: string; items: NavItemConfig[] }[] = [
       { to: '/notifications', label: 'Notifications', icon: Bell, color: 'amber', showUnreadCount: true },
       { to: '/history', label: 'Analysis History', icon: History, color: 'blue' },
       { to: '/report-center', label: 'Report Center', icon: FileText, color: 'amber' },
+      { to: '/evidence-integrity', label: 'Evidence Integrity', icon: ShieldCheck, color: 'amber' },
       { to: '/reports', label: 'Legacy PDF Reports', icon: FileText, color: 'cyan' },
     ],
   },

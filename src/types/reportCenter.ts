@@ -85,6 +85,7 @@ export interface ReportCenterRecord {
   fileSizeBytes: number | null;
   sha256Hash: string | null;
   hashAlgorithm: string;
+  evidenceId?: string | null;
   generatedAt: string | null;
   generatedByName: string;
   errorMessage: string | null;
@@ -185,6 +186,7 @@ export interface GenerateReportPayload {
   sections?: string[];
   dateRange?: ReportDateRange;
   customTitle?: string;
+  registerIntegrity?: boolean;
 }
 
 export interface ReportVerificationResult {

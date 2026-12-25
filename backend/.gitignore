@@ -1,6 +1,7 @@
 node_modules/
 .env
 reports/*.pdf
+storage/evidence/
 ml-service/venv/
 ml-service/.venv/
 ml-service/.pytest_cache/

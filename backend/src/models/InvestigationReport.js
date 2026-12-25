@@ -35,6 +35,24 @@ const investigationReportSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    fileSizeBytes: {
+      type: Number,
+      default: null,
+    },
+    sha256Hash: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    hashAlgorithm: {
+      type: String,
+      default: 'SHA-256',
+    },
+    evidenceId: {
+      type: String,
+      trim: true,
+      default: null,
+    },
     reportVersion: {
       type: Number,
       required: true,

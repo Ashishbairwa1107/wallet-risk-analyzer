@@ -70,6 +70,7 @@ async function generateReport(req, res, next) {
       sections,
       dateRange,
       customTitle,
+      registerIntegrity,
     } = req.body;
 
     const result = await reportCenterService.generateReport({
@@ -81,6 +82,7 @@ async function generateReport(req, res, next) {
       sections,
       dateRange,
       customTitle,
+      registerIntegrity: registerIntegrity !== false,
     });
 
     return res.status(201).json({

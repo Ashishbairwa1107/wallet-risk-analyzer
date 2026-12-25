@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
+  ExternalLink,
   Eye,
   Loader2,
   RefreshCw,
@@ -383,10 +385,21 @@ export function ReportHistory({
               {/* Stored SHA-256 Hash */}
               {selectedReport.sha256Hash && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-[#1E2D47] dark:bg-[#0D1526]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Stored File Digest ({selectedReport.hashAlgorithm || 'SHA-256'})
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Stored File Digest ({selectedReport.hashAlgorithm || 'SHA-256'})
+                      </span>
+                      {selectedReport.evidenceId && (
+                        <Link
+                          to={`/evidence-integrity/${encodeURIComponent(selectedReport.evidenceId)}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-800 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-300"
+                        >
+                          {selectedReport.evidenceId}
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </Link>
+                      )}
+                    </div>
                     <CopyButton
                       value={selectedReport.sha256Hash}
                       label="Copy SHA-256 hash"

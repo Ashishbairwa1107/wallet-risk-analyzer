@@ -26,6 +26,8 @@ import { formatDateTime, shortenAddress } from '@/utils/formatters';
 interface ReportPreviewProps {
   preview: ReportPreviewPayload;
   generating: boolean;
+  registerIntegrity?: boolean;
+  onRegisterIntegrityChange?: (value: boolean) => void;
   onEditSections: () => void;
   onGeneratePdf: () => void;
 }
@@ -40,6 +42,8 @@ const RISK_BAR_COLORS: Record<string, string> = {
 export function ReportPreview({
   preview,
   generating,
+  registerIntegrity = true,
+  onRegisterIntegrityChange,
   onEditSections,
   onGeneratePdf,
 }: ReportPreviewProps) {
@@ -102,6 +106,22 @@ export function ReportPreview({
             {generating ? 'Generating PDF...' : 'Generate Final PDF'}
           </button>
         </div>
+
+        {onRegisterIntegrityChange && (
+          <label className="mt-2 flex w-full cursor-pointer items-center gap-2 rounded-xl border border-amber-200/80 bg-white/80 px-3 py-2 text-[11px] font-medium text-slate-700 dark:border-amber-500/30 dark:bg-[#0D1526] dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={registerIntegrity}
+              onChange={(e) => onRegisterIntegrityChange(e.target.checked)}
+              className="rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+            />
+            <span>
+              Automatically compute and register the final PDF&apos;s{' '}
+              <strong className="text-slate-900 dark:text-white">SHA-256 hash</strong> in Evidence
+              Integrity Verification (recommended).
+            </span>
+          </label>
+        )}
       </div>
 
       {/* Simulated Paper Document Container */}
