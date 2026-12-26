@@ -20,6 +20,7 @@ import { EvidenceIntegrityDetailsPage } from '@/pages/EvidenceIntegrity/Evidence
 import { SettingsPage } from '@/pages/Settings/SettingsPage';
 import { TransactionExplorerPage } from '@/pages/Explorer/TransactionExplorerPage';
 import { TransactionTimelinePage } from '@/pages/TransactionTimeline/TransactionTimelinePage';
+import { RiskHeatmapPage } from '@/pages/RiskHeatmap/RiskHeatmapPage';
 import { WatchlistPage } from '@/pages/Watchlist/WatchlistPage';
 import { WatchlistDetailPage } from '@/pages/Watchlist/WatchlistDetailPage';
 import { NotificationsPage } from '@/pages/Notifications/NotificationsPage';
@@ -230,6 +231,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <TransactionTimelinePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/risk-heatmap"
+        element={
+          <ProtectedRoute>
+            <RiskHeatmapPage />
           </ProtectedRoute>
         }
       />

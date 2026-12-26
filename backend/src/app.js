@@ -30,6 +30,7 @@ const searchRoutes = require('./routes/searchRoutes');
 const transactionTimelineRoutes = require('./routes/transactionTimelineRoutes');
 const aiInvestigationRoutes = require('./routes/aiInvestigationRoutes');
 const evidenceIntegrityRoutes = require('./routes/evidenceIntegrityRoutes');
+const riskHeatmapRoutes = require('./routes/riskHeatmapRoutes');
 const { checkMlServiceHealth } = require('./services/mlService');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
@@ -138,6 +139,7 @@ app.use('/api/search', searchRoutes);
 app.use('/api/transaction-timeline', transactionTimelineRoutes);
 app.use('/api/ai-investigation', aiInvestigationRoutes);
 app.use('/api/evidence-integrity', evidenceIntegrityRoutes);
+app.use('/api/risk-heatmap', riskHeatmapRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/wallet', intelligenceProfileRoutes);
 app.use('/api/wallet', compareRoutes);

@@ -6,6 +6,7 @@ const REPORT_TYPES = [
   'transaction_analysis',
   'fund_flow',
   'complete_investigation',
+  'risk_heatmap',
 ];
 
 const REPORT_STATUSES = ['pending', 'generating', 'completed', 'failed'];
@@ -77,7 +78,7 @@ const reportSchema = new mongoose.Schema(
     },
     sourceType: {
       type: String,
-      enum: ['WalletAnalysis', 'Transaction', 'FundFlowTrace', 'InvestigationCase', null],
+      enum: ['WalletAnalysis', 'Transaction', 'FundFlowTrace', 'InvestigationCase', 'RiskHeatmap', null],
       default: null,
     },
     sourceRefId: {

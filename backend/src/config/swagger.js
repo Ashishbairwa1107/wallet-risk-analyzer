@@ -860,6 +860,81 @@ const options = {
           },
         },
       },
+      '/api/risk-heatmap/overview': {
+        get: {
+          tags: ['Risk Heatmap'],
+          summary: 'Get real data-driven overview statistics and metadata for Risk Heatmap',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: {
+            200: { description: 'Heatmap overview statistics, volume by asset, available filters, and methodology' },
+            401: { description: 'Unauthorized' },
+          },
+        },
+      },
+      '/api/risk-heatmap/time': {
+        get: {
+          tags: ['Risk Heatmap'],
+          summary: 'Get time-based risk heatmap (period grid and 7x24 hour-by-day matrix)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Time-based heatmap buckets and hour/day matrix' } },
+        },
+      },
+      '/api/risk-heatmap/volume': {
+        get: {
+          tags: ['Risk Heatmap'],
+          summary: 'Get asset-separated transaction volume heatmap with baseline spike rules',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Volume heatmap separated by asset symbol' } },
+        },
+      },
+      '/api/risk-heatmap/wallets': {
+        get: {
+          tags: ['Risk Heatmap'],
+          summary: 'Get paginated wallet-versus-time risk heatmap matrix',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Wallet rows x time columns matrix' } },
+        },
+      },
+      '/api/risk-heatmap/clusters': {
+        get: {
+          tags: ['Risk Heatmap'],
+          summary: 'Get relationship cluster heatmap derived from Network Visualization clustering',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Cluster metrics, member wallets, and period activity' } },
+        },
+      },
+      '/api/risk-heatmap/anomalies': {
+        get: {
+          tags: ['Risk Heatmap'],
+          summary: 'Get suspicious activity intensity heatmap grouped by detection method and category',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Category x period anomaly matrix' } },
+        },
+      },
+      '/api/risk-heatmap/cell-details': {
+        get: {
+          tags: ['Risk Heatmap'],
+          summary: 'Get paginated underlying transaction and anomaly evidence for a clicked heatmap cell',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'Drill-down transactions, anomalies, and cross-module links' } },
+        },
+      },
+      '/api/risk-heatmap/export/csv': {
+        get: {
+          tags: ['Risk Heatmap'],
+          summary: 'Export Risk Heatmap data as CSV (formula-injection safe)',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 200: { description: 'CSV download' } },
+        },
+      },
+      '/api/risk-heatmap/export/pdf': {
+        post: {
+          tags: ['Risk Heatmap'],
+          summary: 'Export Risk Heatmap PDF report with optional SHA-256 Evidence Integrity registration',
+          security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+          responses: { 201: { description: 'Generated PDF metadata, SHA-256 hash, and evidenceId' } },
+        },
+      },
     },
   },
   apis: [],

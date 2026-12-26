@@ -1431,4 +1431,7 @@ module.exports = {
   getWalletDetails,
   getFilteredRelationships,
   detectGraphClusters,
+  buildUserGraphIndex,
+  normalizeRiskCategory,
+  riskSeverityRank,
 };

@@ -153,5 +153,7 @@ const walletAnalysisSchema = new mongoose.Schema(
 walletAnalysisSchema.index({ createdAt: -1 });
 walletAnalysisSchema.index({ userId: 1, createdAt: -1 });
 walletAnalysisSchema.index({ userId: 1, walletAddress: 1, blockchain: 1 });
+walletAnalysisSchema.index({ userId: 1, blockchain: 1, createdAt: -1 });
+walletAnalysisSchema.index({ userId: 1, blockchain: 1, riskCategory: 1 });
 
 module.exports = mongoose.model('WalletAnalysis', walletAnalysisSchema);
