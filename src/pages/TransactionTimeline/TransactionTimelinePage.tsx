@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
+import { FingerprintSummaryBadge } from '@/components/behavioralFingerprinting/FingerprintSummaryBadge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { CopyButton } from '@/components/common/CopyButton';
@@ -447,6 +448,11 @@ export function TransactionTimelinePage() {
         {!loading && !error && data && (
           <>
             <TimelineStatsGrid summary={data.summary} />
+
+            <FingerprintSummaryBadge
+              walletAddress={data.walletAddress}
+              blockchain={chain}
+            />
 
             <TimelineFilters
               filters={filters}

@@ -82,6 +82,14 @@ const EXAMPLE_PROMPTS = [
     category: 'Investigation Case',
     prompt: 'Summarize this investigation case, collected evidence, and unverified findings.',
   },
+  {
+    category: 'Behavioral Fingerprint',
+    prompt: 'Why did this wallet’s behavior change compared to its historical baseline?',
+  },
+  {
+    category: 'Behavioral Deviations',
+    prompt: 'Which counterparties are newly active and which transactions explain the frequency change?',
+  },
 ];
 
 export function AIInvestigationAssistantPage() {

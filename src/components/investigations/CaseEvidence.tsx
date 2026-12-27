@@ -19,6 +19,10 @@ import { getFundFlowHistory } from '@/services/fundFlowService';
 import { getRelationshipHistory } from '@/services/walletRelationshipService';
 import { getSmartContractHistory } from '@/services/contractService';
 import { getXaiHistory } from '@/services/xaiService';
+import {
+  listBehavioralFingerprints,
+  listRecentBehavioralDeviations,
+} from '@/services/behavioralFingerprintingService';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ConfirmationModal } from '@/components/common/ConfirmationModal';
 import { formatDateTime, shortenAddress } from '@/utils/formatters';
@@ -42,6 +46,8 @@ const EVIDENCE_TYPES: EvidenceType[] = [
   'Wallet Relationship Analysis',
   'Smart Contract Analysis',
   'XAI Explanation',
+  'Behavioral Fingerprint',
+  'Behavioral Deviation',
   'Investigation Note',
 ];
 
@@ -73,12 +79,14 @@ export function CaseEvidence({
   useEffect(() => {
     let active = true;
     (async () => {
-      const [walletHist, ffHist, relHist, scHist, xaiHist] = await Promise.allSettled([
+      const [walletHist, ffHist, relHist, scHist, xaiHist, fpHist, devHist] = await Promise.allSettled([
         getAnalysisHistory({ useDemoMode: false }),
         getFundFlowHistory({ limit: 40 }),
         getRelationshipHistory({ limit: 40 }),
         getSmartContractHistory({ limit: 40 }),
         getXaiHistory({ useDemoMode: false }),
+        listBehavioralFingerprints({ limit: 40 }),
+        listRecentBehavioralDeviations(40),
       ]);
 
       if (!active) return;
@@ -147,6 +155,26 @@ export function CaseEvidence({
         sourceModule: 'Investigation Notes',
       }));
 
+      const fpOpts: PickableOption[] =
+        fpHist.status === 'fulfilled'
+          ? fpHist.value.items.map((fp) => ({
+              referenceId: fp._id,
+              label: `${shortenAddress(fp.walletAddress)} (${fp.blockchain.toUpperCase()}) — v${fp.fingerprintVersion}, ${fp.totalTransactions} txs`,
+              defaultTitle: `Behavioral Fingerprint v${fp.fingerprintVersion}: ${shortenAddress(fp.walletAddress)}`,
+              sourceModule: 'Wallet Behavioral Fingerprinting',
+            }))
+          : [];
+
+      const devOpts: PickableOption[] =
+        devHist.status === 'fulfilled'
+          ? devHist.value.items.map((d) => ({
+              referenceId: d.detectionId,
+              label: `${d.detectionId} — ${d.title} (${d.severity.toUpperCase()})`,
+              defaultTitle: `Behavioral Deviation: ${d.title} (${d.detectionId})`,
+              sourceModule: 'Wallet Behavioral Fingerprinting',
+            }))
+          : [];
+
       setOptionsByType({
         'Wallet Analysis': walletOpts,
         Transaction: txOpts,
@@ -154,6 +182,8 @@ export function CaseEvidence({
         'Wallet Relationship Analysis': relOpts,
         'Smart Contract Analysis': scOpts,
         'XAI Explanation': xaiOpts,
+        'Behavioral Fingerprint': fpOpts,
+        'Behavioral Deviation': devOpts,
         'Investigation Note': noteOpts,
       });
     })();

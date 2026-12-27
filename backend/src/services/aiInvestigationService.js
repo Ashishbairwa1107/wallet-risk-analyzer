@@ -38,6 +38,7 @@ const ALLOWED_SOURCE_MODULES = [
   'wallet_analysis',
   'transaction_timeline',
   'behavioral_timeline',
+  'behavioral_fingerprinting',
   'fund_flow',
   'multi_hop_investigation',
   'investigation_case',

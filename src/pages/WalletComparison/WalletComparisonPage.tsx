@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   BookmarkCheck,
   FolderOpen,
@@ -562,6 +562,24 @@ export function WalletComparisonPage() {
 
             {/* Comparison Summary */}
             <ComparisonSummary summary={comparison.summary} />
+
+            {/* Behavioral Fingerprinting Cross-Link */}
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs dark:border-amber-500/25 dark:bg-amber-950/20">
+              <p className="font-bold text-amber-950 dark:text-amber-200">
+                Compare Individual Behavioral Fingerprints
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {comparison.wallets.map((w) => (
+                  <Link
+                    key={w.address}
+                    to={`/wallet-behavioral-fingerprinting?address=${encodeURIComponent(w.address)}&chain=${encodeURIComponent(w.network || 'ethereum')}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-mono text-[11px] font-semibold text-slate-900 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-[#131E34] dark:text-white"
+                  >
+                    {w.address.slice(0, 6)}...{w.address.slice(-4)} Fingerprint →
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>

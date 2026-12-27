@@ -327,10 +327,53 @@ async function getGlobalMlImportance(modelScope = 'ethereum_wallet') {
   }
 }
 
+async function detectBehavioralAnomaliesWithMl({
+  walletAddress,
+  blockchain = 'ethereum',
+  asset = 'ETH',
+  baselineTransactions = [],
+  currentTransactions = [],
+  contamination = 0.1,
+}) {
+  if (!env.ML_SERVICE_ENABLED) {
+    return {
+      status: 'disabled',
+      anomalies: [],
+      message: 'ML microservice is disabled (ML_SERVICE_ENABLED=false). Using statistical and rule-based detection.',
+    };
+  }
+
+  try {
+    const response = await axios.post(
+      `${env.ML_SERVICE_URL}/ml/behavioral-fingerprint/anomalies`,
+      {
+        wallet_address: walletAddress,
+        blockchain,
+        asset,
+        baseline_transactions: baselineTransactions,
+        current_transactions: currentTransactions,
+        contamination,
+      },
+      {
+        timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 8000),
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+    return response.data || { status: 'unavailable', anomalies: [] };
+  } catch (err) {
+    return {
+      status: 'error',
+      anomalies: [],
+      message: `ML behavioral anomaly endpoint unreachable (${err.message}). Using statistical and rule-based detection.`,
+    };
+  }
+}
+
 module.exports = {
   predictWalletRisk,
   checkMlServiceHealth,
   analyzeContractWithMl,
   explainWalletWithMl,
   getGlobalMlImportance,
+  detectBehavioralAnomaliesWithMl,
 };

@@ -6,6 +6,7 @@ import { DashboardPage } from '@/pages/Dashboard/DashboardPage';
 import { AnalyzeWalletPage } from '@/pages/AnalyzeWallet/AnalyzeWalletPage';
 import { WalletResultPage } from '@/pages/WalletResult/WalletResultPage';
 import { WalletIntelligenceProfilePage } from '@/pages/WalletIntelligenceProfile/WalletIntelligenceProfilePage';
+import { BehavioralFingerprintingPage } from '@/pages/BehavioralFingerprinting/BehavioralFingerprintingPage';
 import { FundFlowTracingPage } from '@/pages/FundFlow/FundFlowTracingPage';
 import { MultiHopInvestigationPage } from '@/pages/MultiHopInvestigation/MultiHopInvestigationPage';
 import { SuspiciousWalletsPage } from '@/pages/SuspiciousWallets/SuspiciousWalletsPage';
@@ -127,6 +128,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <WalletIntelligenceProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/wallet-behavioral-fingerprinting"
+        element={
+          <ProtectedRoute>
+            <BehavioralFingerprintingPage />
           </ProtectedRoute>
         }
       />

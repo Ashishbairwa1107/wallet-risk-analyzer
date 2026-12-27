@@ -2,6 +2,8 @@ const WalletAnalysis = require('../models/WalletAnalysis');
 const Transaction = require('../models/Transaction');
 const XAIExplanation = require('../models/XAIExplanation');
 const WalletIntelligenceProfile = require('../models/WalletIntelligenceProfile');
+const WalletBehavioralFingerprint = require('../models/WalletBehavioralFingerprint');
+const BehavioralDeviation = require('../models/BehavioralDeviation');
 const FundFlowTrace = require('../models/FundFlowTrace');
 const WalletRelationshipAnalysis = require('../models/WalletRelationshipAnalysis');
 const ContractAnalysis = require('../models/ContractAnalysis');
@@ -80,6 +82,12 @@ function classifyQuestionIntent(question) {
 
   if (/\b(smart contract|contract risk|vulnerabilit|reentrancy|slither|permission|owner privilege|bytecode|solidity)\b/.test(q)) {
     return 'smart_contract';
+  }
+
+  if (
+    /\b(fingerprint|behavior(?:al)?\s+change|why did.*behavior|baseline|newly active|frequency change|inactive hours|deviation|behavioral profile|drift)\b/.test(q)
+  ) {
+    return 'behavioral_fingerprint';
   }
 
   if (/\b(transaction|tx|transfer|unusually large|large amount|short period|burst|rapid|incoming and outgoing|supporting this alert|behind the|behind this|anomaly|anomalies|timeline|pattern)\b/.test(q)) {
@@ -1184,6 +1192,109 @@ async function retrieveInvestigationEvidence({
     }
   }
 
+  // 8b. Wallet Behavioral Fingerprinting & Behavioral Deviations
+  let latestFingerprint = null;
+  if (entities.primaryWallet) {
+    latestFingerprint = await WalletBehavioralFingerprint.findOne({
+      userId,
+      walletAddress: entities.primaryWallet,
+      blockchain: entities.blockchain,
+      isLatest: true,
+    }).lean();
+
+    if (latestFingerprint) {
+      const fpId = latestFingerprint._id.toString();
+      const fpRefId = `FP:${entities.primaryWallet}:v${latestFingerprint.fingerprintVersion}`;
+      registerEvidence(registry, {
+        refId: fpRefId,
+        evidenceType: 'behavioral_fingerprint',
+        label: `Behavioral Fingerprint v${latestFingerprint.fingerprintVersion} (${shorten(entities.primaryWallet)})`,
+        summary: `${latestFingerprint.totalTransactions} txs, deviation score: ${latestFingerprint.deviationScore?.score ?? 'N/A'} (${latestFingerprint.deviationScore?.label || 'Insufficient Data'}), ${latestFingerprint.deviationSummary?.totalDeviations || 0} deviation(s)`,
+        targetId: fpId,
+        route: `/wallet-behavioral-fingerprinting?address=${encodeURIComponent(entities.primaryWallet)}&chain=${encodeURIComponent(entities.blockchain)}`,
+        walletAddress: entities.primaryWallet,
+        sourceModule: 'Wallet Behavioral Fingerprinting',
+        timestamp: latestFingerprint.generatedAt ? new Date(latestFingerprint.generatedAt).toISOString() : null,
+      });
+
+      const deviations = await BehavioralDeviation.find({
+        userId,
+        fingerprintId: latestFingerprint._id,
+      })
+        .sort({ detectedAt: -1 })
+        .limit(12)
+        .lean();
+
+      for (const dev of deviations) {
+        const dRefId = `DEV:${dev.detectionId}`;
+        registerEvidence(registry, {
+          refId: dRefId,
+          evidenceType: 'behavioral_deviation',
+          label: `${dev.title} (${dev.severity.toUpperCase()})`,
+          summary: `${dev.methodology}: ${dev.historicalValue} -> ${dev.currentValue}`,
+          targetId: dev.detectionId,
+          route: `/wallet-behavioral-fingerprinting?address=${encodeURIComponent(entities.primaryWallet)}&chain=${encodeURIComponent(entities.blockchain)}&tab=deviations`,
+          walletAddress: entities.primaryWallet,
+          sourceModule: 'Wallet Behavioral Fingerprinting',
+          timestamp: dev.detectedAt ? new Date(dev.detectedAt).toISOString() : null,
+        });
+      }
+
+      evidencePayload.behavioralFingerprint = {
+        refId: fpRefId,
+        fingerprintVersion: latestFingerprint.fingerprintVersion,
+        totalTransactions: latestFingerprint.totalTransactions,
+        primaryAsset: latestFingerprint.primaryAsset,
+        timezone: latestFingerprint.timezone,
+        dataCoverage: latestFingerprint.dataCoverage,
+        frequencyMetrics: {
+          txPerDay: latestFingerprint.frequencyMetrics?.txPerDay,
+          txPerWeek: latestFingerprint.frequencyMetrics?.txPerWeek,
+          medianIntervalHours: latestFingerprint.frequencyMetrics?.medianIntervalHours,
+          activityConsistencyScore: latestFingerprint.frequencyMetrics?.activityConsistencyScore,
+          consistencyLabel: latestFingerprint.frequencyMetrics?.consistencyLabel,
+        },
+        timingMetrics: {
+          mostActiveHours: latestFingerprint.timingMetrics?.mostActiveHours,
+          mostActiveWeekdays: latestFingerprint.timingMetrics?.mostActiveWeekdays,
+          timingVariabilityLabel: latestFingerprint.timingMetrics?.timingVariabilityLabel,
+        },
+        directionalMetrics: {
+          incomingRatio: latestFingerprint.directionalMetrics?.incomingRatio,
+          outgoingRatio: latestFingerprint.directionalMetrics?.outgoingRatio,
+          incomingCount: latestFingerprint.directionalMetrics?.incomingCount,
+          outgoingCount: latestFingerprint.directionalMetrics?.outgoingCount,
+        },
+        interactionMetrics: {
+          uniqueCounterparties: latestFingerprint.interactionMetrics?.uniqueCounterparties,
+          repeatedRelationshipsCount: latestFingerprint.interactionMetrics?.repeatedRelationshipsCount,
+          newCounterpartyRate: latestFingerprint.interactionMetrics?.newCounterpartyRate,
+        },
+        deviationScore: latestFingerprint.deviationScore,
+        comparisonMetricsTable: latestFingerprint.comparisonSnapshot?.metricsTable || [],
+        counterpartyComparison: latestFingerprint.comparisonSnapshot?.counterpartyComparison || null,
+        deviations: deviations.map((d) => ({
+          refId: `DEV:${d.detectionId}`,
+          detectionId: d.detectionId,
+          category: d.category,
+          title: d.title,
+          methodology: d.methodology,
+          severity: d.severity,
+          historicalValue: d.historicalValue,
+          currentValue: d.currentValue,
+          deviationValue: d.deviationValue,
+          explanation: d.explanation,
+          supportingTxHashes: (d.supportingTxHashes || []).slice(0, 6),
+        })),
+        disclaimer: latestFingerprint.disclaimer,
+      };
+    } else if (intent === 'behavioral_fingerprint') {
+      missingDataNotices.push(
+        `No Behavioral Fingerprint has been generated yet for ${entities.primaryWallet} on ${entities.blockchain}. Generate one on /wallet-behavioral-fingerprinting to inspect baseline comparisons and deviations.`
+      );
+    }
+  }
+
   // 9. Report Center metadata linked to wallet/case
   if (entities.primaryWallet || entities.caseId) {
     const reportQuery = { userId, $or: [] };
@@ -1277,6 +1388,7 @@ async function retrieveInvestigationEvidence({
       hasContractAnalysis: Boolean(evidencePayload.contractAnalysis),
       hasCase: Boolean(caseDoc),
       hasProfile: Boolean(evidencePayload.intelligenceProfile),
+      hasBehavioralFingerprint: Boolean(evidencePayload.behavioralFingerprint),
     },
   };
 }

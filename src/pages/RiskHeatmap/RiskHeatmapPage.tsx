@@ -253,6 +253,19 @@ export function RiskHeatmapPage() {
           availableWallets={overview?.walletsSummary || []}
         />
 
+        {/* Behavioral Fingerprinting Integration Link */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-xs dark:border-amber-500/25 dark:bg-amber-950/20">
+          <p className="text-amber-950 dark:text-amber-200">
+            <strong>Behavioral Deviation View:</strong> Inspect per-wallet hour-of-day timing shifts, frequency spikes, and historical baseline deviations in Wallet Behavioral Fingerprinting.
+          </p>
+          <Link
+            to="/wallet-behavioral-fingerprinting"
+            className="shrink-0 rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950 transition hover:bg-amber-300"
+          >
+            Open Fingerprinting →
+          </Link>
+        </div>
+
         {/* Tab Switcher */}
         <div
           className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-card dark:border-[#1E2D47] dark:bg-[#0D1526]"

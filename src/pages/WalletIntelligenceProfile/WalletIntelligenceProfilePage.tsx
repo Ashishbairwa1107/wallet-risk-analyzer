@@ -46,6 +46,7 @@ import { DemoBanner } from '@/components/common/DemoBanner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { ModuleHeader } from '@/components/common/ModuleHeader';
+import { FingerprintSummaryBadge } from '@/components/behavioralFingerprinting/FingerprintSummaryBadge';
 import { Pagination } from '@/components/common/Pagination';
 import { WalletIntelligenceProfileSkeleton } from '@/components/common/Skeleton';
 import { AddToWatchlistModal } from '@/components/watchlist/AddToWatchlistModal';
@@ -614,6 +615,12 @@ export function WalletIntelligenceProfilePage() {
             transition={{ duration: 0.25 }}
             className="space-y-6"
           >
+            {profile.dataSource !== 'demo' && (
+              <FingerprintSummaryBadge
+                walletAddress={profile.walletAddress}
+                blockchain={profile.blockchain}
+              />
+            )}
             {/* Profile Identity & Coverage Header */}
             <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]">
               <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">

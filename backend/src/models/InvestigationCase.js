@@ -28,6 +28,8 @@ const EVIDENCE_TYPES = [
   'Wallet Relationship Analysis',
   'Smart Contract Analysis',
   'XAI Explanation',
+  'Behavioral Fingerprint',
+  'Behavioral Deviation',
   'Investigation Note',
 ];
 

@@ -34,6 +34,8 @@ export type EvidenceType =
   | 'Wallet Relationship Analysis'
   | 'Smart Contract Analysis'
   | 'XAI Explanation'
+  | 'Behavioral Fingerprint'
+  | 'Behavioral Deviation'
   | 'Investigation Note';
 
 export interface InvestigationStats {

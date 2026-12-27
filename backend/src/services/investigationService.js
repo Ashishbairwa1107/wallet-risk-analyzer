@@ -8,6 +8,8 @@ const FundFlowTrace = require('../models/FundFlowTrace');
 const WalletRelationshipAnalysis = require('../models/WalletRelationshipAnalysis');
 const ContractAnalysis = require('../models/ContractAnalysis');
 const XAIExplanation = require('../models/XAIExplanation');
+const WalletBehavioralFingerprint = require('../models/WalletBehavioralFingerprint');
+const BehavioralDeviation = require('../models/BehavioralDeviation');
 const Watchlist = require('../models/Watchlist');
 const { AppError } = require('../middleware/errorMiddleware');
 const { fetchTransactionByHash } = require('./blockchainService');
@@ -284,6 +286,70 @@ async function resolveEvidenceReference(ev, caseDoc, userId) {
           generatedAt: new Date(doc.generatedAt).toISOString(),
         },
         targetRoute: `/xai/${doc.walletAnalysisId.toString()}`,
+      };
+    }
+
+    if (ev.evidenceType === 'Behavioral Fingerprint') {
+      if (!isValidObjectId(ev.referenceId)) {
+        return { ...base, referenceStatus: 'unavailable', unavailableReason: 'Invalid behavioral fingerprint reference ID.' };
+      }
+      const doc = await WalletBehavioralFingerprint.findOne({ _id: ev.referenceId, userId })
+        .select('walletAddress blockchain fingerprintVersion totalTransactions primaryAsset deviationScore deviationSummary generatedAt')
+        .lean();
+      if (!doc) {
+        return {
+          ...base,
+          referenceStatus: 'unavailable',
+          unavailableReason: 'Referenced behavioral fingerprint was deleted or is unavailable.',
+        };
+      }
+      return {
+        ...base,
+        referenceStatus: 'available',
+        summary: {
+          walletAddress: doc.walletAddress,
+          blockchain: doc.blockchain,
+          fingerprintVersion: doc.fingerprintVersion,
+          totalTransactions: doc.totalTransactions,
+          primaryAsset: doc.primaryAsset,
+          deviationScore: doc.deviationScore?.score ?? null,
+          deviationLabel: doc.deviationScore?.label ?? 'Insufficient Data',
+          totalDeviations: doc.deviationSummary?.totalDeviations ?? 0,
+          generatedAt: new Date(doc.generatedAt).toISOString(),
+        },
+        targetRoute: `/wallet-behavioral-fingerprinting?address=${encodeURIComponent(doc.walletAddress)}&chain=${encodeURIComponent(doc.blockchain)}&version=${doc.fingerprintVersion}`,
+      };
+    }
+
+    if (ev.evidenceType === 'Behavioral Deviation') {
+      const devQuery = isValidObjectId(ev.referenceId)
+        ? { _id: ev.referenceId, userId }
+        : { detectionId: String(ev.referenceId).trim().toUpperCase(), userId };
+      const doc = await BehavioralDeviation.findOne(devQuery)
+        .select('detectionId walletAddress blockchain fingerprintVersion category title severity methodology detectedAt')
+        .lean();
+      if (!doc) {
+        return {
+          ...base,
+          referenceStatus: 'unavailable',
+          unavailableReason: 'Referenced behavioral deviation was deleted or is unavailable.',
+        };
+      }
+      return {
+        ...base,
+        referenceStatus: 'available',
+        summary: {
+          detectionId: doc.detectionId,
+          walletAddress: doc.walletAddress,
+          blockchain: doc.blockchain,
+          fingerprintVersion: doc.fingerprintVersion,
+          category: doc.category,
+          title: doc.title,
+          severity: doc.severity,
+          methodology: doc.methodology,
+          detectedAt: new Date(doc.detectedAt).toISOString(),
+        },
+        targetRoute: `/wallet-behavioral-fingerprinting?address=${encodeURIComponent(doc.walletAddress)}&chain=${encodeURIComponent(doc.blockchain)}&tab=deviations`,
       };
     }
 
