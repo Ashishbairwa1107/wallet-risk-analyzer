@@ -51,6 +51,29 @@ const transactionSchema = new mongoose.Schema(
       enum: ['confirmed', 'failed'],
       default: 'confirmed',
     },
+    network: {
+      type: String,
+      enum: ['ethereum', 'polygon', 'arbitrum', 'bsc'],
+      default: 'ethereum',
+    },
+    asset: {
+      type: String,
+      default: 'ETH',
+      trim: true,
+    },
+    assetType: {
+      type: String,
+      enum: ['native', 'erc20'],
+      default: 'native',
+    },
+    gasUsed: {
+      type: Number,
+      default: null,
+    },
+    timestampMissing: {
+      type: Boolean,
+      default: false,
+    },
     counterpartyLabel: {
       type: String,
       default: undefined,

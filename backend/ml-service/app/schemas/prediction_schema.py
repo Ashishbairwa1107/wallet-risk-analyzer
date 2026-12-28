@@ -1,5 +1,12 @@
+import math
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _ensure_finite(value: float) -> float:
+    if not math.isfinite(float(value)):
+        raise ValueError("Feature value must be a finite number (not NaN or Infinity).")
+    return float(value)
 
 
 class WalletFeaturesInput(BaseModel):
@@ -17,11 +24,29 @@ class WalletFeaturesInput(BaseModel):
     rapid_turnaround_count: int = Field(default=0, ge=0)
     top_counterparty_share: float = Field(default=0.0, ge=0.0, le=1.0)
 
+    @field_validator(
+        "incoming_value",
+        "outgoing_value",
+        "average_transaction_value",
+        "max_transaction_value",
+        "tx_per_day",
+        "pass_through_ratio",
+        "top_counterparty_share",
+    )
+    @classmethod
+    def check_finite_floats(cls, v: float) -> float:
+        return _ensure_finite(v)
+
 
 class WalletEdgeInput(BaseModel):
-    source: str
-    target: str
-    weight: float = 1.0
+    source: str = Field(min_length=1)
+    target: str = Field(min_length=1)
+    weight: float = Field(default=1.0, ge=0.0)
+
+    @field_validator("weight")
+    @classmethod
+    def check_finite_weight(cls, v: float) -> float:
+        return _ensure_finite(v)
 
 
 class PredictRequest(BaseModel):
@@ -37,7 +62,9 @@ class PredictResponse(BaseModel):
     risk_score: Optional[int] = None
     risk_level: Optional[str] = None
     confidence: Optional[float] = None
+    calibrated: bool = False
     model_version: str
+    model_scope: str = "ethereum_wallet"
     extracted_features: Dict[str, Any] = Field(default_factory=dict)
     explanations: List[str] = Field(default_factory=list)
     message: str
@@ -50,6 +77,14 @@ class EllipticTransactionRequest(BaseModel):
         max_length=166,
         description="Elliptic dataset transaction feature vector (165 feature columns or 166 including time_step).",
     )
+
+    @field_validator("features")
+    @classmethod
+    def check_finite_features(cls, values: List[float]) -> List[float]:
+        for idx, val in enumerate(values):
+            if not math.isfinite(float(val)):
+                raise ValueError(f"Feature at index {idx} must be a finite number.")
+        return values
 
 
 class EllipticPredictResponse(BaseModel):

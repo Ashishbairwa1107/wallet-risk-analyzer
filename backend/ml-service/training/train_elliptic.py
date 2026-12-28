@@ -12,6 +12,7 @@ Usage:
 """
 
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 from typing import Dict, Any
@@ -132,6 +133,8 @@ def train_and_evaluate(data_dir: Path, output_dir: Path) -> Dict[str, Any]:
     metadata = {
         "model_version": "elliptic-rf-1.0",
         "model_type": "RandomForestClassifier + IsolationForest",
+        "feature_schema_version": "elliptic-features-v1",
+        "training_date": datetime.now(timezone.utc).isoformat(),
         "dataset": "Elliptic Bitcoin Transaction Dataset",
         "scope": "Transaction-level illicit classification (Bitcoin); not compatible with arbitrary Ethereum wallet aggregates.",
         "n_features": len(feature_columns),

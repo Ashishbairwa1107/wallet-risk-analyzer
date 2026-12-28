@@ -86,6 +86,53 @@ export interface TransactionStatistics {
   uniqueCounterparties: number;
 }
 
+export interface WalletRiskMethodology {
+  type: 'trained_ml_model' | 'rule_based_behavioral_baseline' | string;
+  version: string;
+  isCalibratedProbability: boolean;
+  scoreRange: string;
+  dimensions?: { name: string; maxPoints: number; description: string }[];
+  note: string;
+}
+
+export interface WalletMlAssessment {
+  status: string;
+  modelAvailable: boolean;
+  modelVersion: string | null;
+  prediction: string | null;
+  riskScore: number | null;
+  riskLevel: string | null;
+  confidence: number | null;
+  calibrated?: boolean;
+  explanations?: string[];
+  errorCode?: string | null;
+  message: string;
+}
+
+export interface WalletRuleBasedBaseline {
+  version: string;
+  riskScore: number;
+  riskCategory: RiskCategory;
+  riskLevel: string;
+  isMachineLearning: boolean;
+}
+
+export interface WalletDataCoverage {
+  provider: string;
+  network: string;
+  assetUnit: string;
+  sampleSize: number;
+  totalRetrieved: number;
+  truncated: boolean;
+  duplicatesRemoved?: number;
+  invalidSkipped?: number;
+  validTimestampCount: number;
+  missingTimestampCount: number;
+  excludedNonNativeCount?: number;
+  firstTransactionDate: string | null;
+  lastTransactionDate: string | null;
+}
+
 export interface WalletAnalysisResult {
   analysisId: string;
   walletAddress: string;
@@ -114,6 +161,11 @@ export interface WalletAnalysisResult {
     edges: NetworkGraphEdge[];
   };
   riskBreakdown: RiskFactorItem[];
+  riskMethodology?: WalletRiskMethodology | null;
+  mlAssessment?: WalletMlAssessment | null;
+  ruleBasedBaseline?: WalletRuleBasedBaseline | null;
+  dataCoverage?: WalletDataCoverage | null;
+  dataLimitations?: string[];
 }
 
 export interface EllipticEvaluationMetrics {
@@ -256,11 +308,21 @@ export interface ReportRecord {
   dataSource: 'backend' | 'demo';
 }
 
+export type DashboardDateRange = 'all' | '7d' | '30d' | '90d';
+
 export interface DashboardMetrics {
   totalWalletsAnalyzed: number;
+  lowRiskWallets?: number;
+  mediumRiskWallets?: number;
   highRiskWallets: number;
+  highOnlyRiskWallets?: number;
+  criticalRiskWallets?: number;
+  totalTransactions?: number;
   suspiciousTransactions: number;
   totalAnalyses: number;
+  completedMlAnalyses?: number;
+  activeInvestigations?: number;
+  unreadNotifications?: number;
   riskDistribution: { name: RiskCategory; value: number; color: string }[];
   activityTrend: { date: string; totalAnalyses: number; flaggedIndicators: number }[];
   volumeByDay: { day: string; volumeEth: number; txCount: number }[];
@@ -271,6 +333,11 @@ export interface DashboardMetrics {
     incomingEth: number;
     outgoingEth: number;
   }[];
+  dateFilter?: {
+    range: string;
+    startDate: string | null;
+    endDate: string | null;
+  };
   dataSource: 'backend' | 'demo';
 }
 

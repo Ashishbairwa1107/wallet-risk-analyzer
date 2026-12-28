@@ -70,12 +70,26 @@ class ModelRegistry:
         self.elliptic_meta: Dict[str, Any] = {}
         self.contract_vuln_model: Optional[Any] = None
         self.contract_vuln_meta: Dict[str, Any] = {}
+        self.load_errors: Dict[str, str] = {}
         self.reload()
 
-    def _load_json(self, path: Path) -> Dict[str, Any]:
+    def _load_json(self, path: Path, key: str) -> Dict[str, Any]:
         if not path.exists():
             return {}
-        return json.loads(path.read_text(encoding="utf-8"))
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            self.load_errors[key] = f"Failed to parse metadata JSON ({path.name}): {exc}"
+            return {}
+
+    def _load_joblib_safe(self, path: Path, key: str) -> Optional[Any]:
+        if not path.exists():
+            return None
+        try:
+            return joblib.load(path)
+        except Exception as exc:
+            self.load_errors[key] = f"Failed to load model artifact ({path.name}): {exc}"
+            return None
 
     def reload(self) -> None:
         self.ethereum_wallet_model = None
@@ -85,28 +99,29 @@ class ModelRegistry:
         self.elliptic_meta = {}
         self.contract_vuln_model = None
         self.contract_vuln_meta = {}
+        self.load_errors = {}
 
         eth_model_path = self.models_dir / "ethereum_wallet_model.joblib"
         eth_meta_path = self.models_dir / "ethereum_wallet_metadata.json"
         if eth_model_path.exists():
-            self.ethereum_wallet_model = joblib.load(eth_model_path)
-            self.ethereum_wallet_meta = self._load_json(eth_meta_path)
+            self.ethereum_wallet_model = self._load_joblib_safe(eth_model_path, "ethereum_wallet_model")
+            self.ethereum_wallet_meta = self._load_json(eth_meta_path, "ethereum_wallet_metadata")
 
         elliptic_rf_path = self.models_dir / "elliptic_rf_model.joblib"
         elliptic_if_path = self.models_dir / "elliptic_iforest_model.joblib"
         elliptic_meta_path = self.models_dir / "elliptic_metadata.json"
 
         if elliptic_rf_path.exists():
-            self.elliptic_rf_model = joblib.load(elliptic_rf_path)
+            self.elliptic_rf_model = self._load_joblib_safe(elliptic_rf_path, "elliptic_rf_model")
         if elliptic_if_path.exists():
-            self.elliptic_iforest_model = joblib.load(elliptic_if_path)
-        self.elliptic_meta = self._load_json(elliptic_meta_path)
+            self.elliptic_iforest_model = self._load_joblib_safe(elliptic_if_path, "elliptic_iforest_model")
+        self.elliptic_meta = self._load_json(elliptic_meta_path, "elliptic_metadata")
 
         contract_model_path = self.models_dir / "contract_vulnerability_model.joblib"
         contract_meta_path = self.models_dir / "contract_vulnerability_metadata.json"
         if contract_model_path.exists():
-            self.contract_vuln_model = joblib.load(contract_model_path)
-            self.contract_vuln_meta = self._load_json(contract_meta_path)
+            self.contract_vuln_model = self._load_joblib_safe(contract_model_path, "contract_vulnerability_model")
+            self.contract_vuln_meta = self._load_json(contract_meta_path, "contract_vulnerability_metadata")
 
     def get_model_bundle(self, scope: str = "ethereum_wallet") -> Tuple[Optional[Any], Dict[str, Any]]:
         if scope == "elliptic":
@@ -142,6 +157,7 @@ class ModelRegistry:
             "global_explainability_available": bool(
                 self.ethereum_wallet_model is not None or self.elliptic_rf_model is not None
             ),
+            "load_errors": self.load_errors,
         }
 
 

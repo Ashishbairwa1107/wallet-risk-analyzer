@@ -41,12 +41,18 @@ export function RiskScoreCard({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (clamped / 100) * circumference;
 
+  const isRuleBased =
+    dataSource !== 'demo' &&
+    (!mlStatus || mlStatus !== 'trained_model');
+
   const sourceLabel =
     dataSource === 'demo'
       ? 'Illustrative Demo Dataset'
-      : analysisSource === 'live'
-        ? 'Live Blockchain & ML Pipeline'
-        : 'Backend API';
+      : mlStatus === 'trained_model'
+        ? 'Live Blockchain & Trained ML Model'
+        : analysisSource === 'live'
+          ? 'Live Blockchain (Rule-Based Baseline)'
+          : 'Backend API';
 
   return (
     <div
@@ -144,7 +150,9 @@ export function RiskScoreCard({
                   ? `${(modelConfidence * 100).toFixed(1)}% (Calibrated)`
                   : dataSource === 'demo'
                     ? 'Not reported in demo mode'
-                    : 'Not reported by model'}
+                    : isRuleBased
+                      ? 'N/A (rule-based indicator)'
+                      : 'Uncalibrated model output'}
               </p>
             </div>
             <div>

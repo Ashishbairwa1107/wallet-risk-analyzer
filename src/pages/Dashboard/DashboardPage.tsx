@@ -63,6 +63,7 @@ import { InvestigationListItem, InvestigationStats } from '@/types/investigation
 import {
   AnalysisHistoryItem,
   BlockchainNetworkId,
+  DashboardDateRange,
   DashboardMetrics,
   RiskCategory,
   WatchlistEntry,
@@ -100,6 +101,7 @@ export function DashboardPage() {
 
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState<'All' | RiskCategory>('All');
+  const [dateRange, setDateRange] = useState<DashboardDateRange>('all');
   const [page, setPage] = useState(1);
   const [watchlistModalTarget, setWatchlistModalTarget] = useState<{
     address?: string;
@@ -119,8 +121,8 @@ export function DashboardPage() {
   const needsNotifications = activeDeps.has('notifications');
 
   const fetchScopeKey = useMemo(
-    () => `${useDemoMode}:${JSON.stringify(settings.riskThresholds)}:${user?.id ?? 'anon'}`,
-    [useDemoMode, settings.riskThresholds, user?.id]
+    () => `${useDemoMode}:${dateRange}:${JSON.stringify(settings.riskThresholds)}:${user?.id ?? 'anon'}`,
+    [useDemoMode, dateRange, settings.riskThresholds, user?.id]
   );
 
   const fetchRequiredData = useCallback(
@@ -142,7 +144,7 @@ export function DashboardPage() {
         loaded.add('metrics');
         setMetricsLoading(true);
         tasks.push(
-          getDashboardMetrics({ useDemoMode, thresholds: settings.riskThresholds })
+          getDashboardMetrics({ useDemoMode, thresholds: settings.riskThresholds, range: dateRange })
             .then((m) => {
               setMetrics(m);
               setError(null);
@@ -210,6 +212,7 @@ export function DashboardPage() {
       needsCases,
       needsNotifications,
       useDemoMode,
+      dateRange,
       settings.riskThresholds,
       refreshUnreadCount,
     ]
@@ -274,17 +277,37 @@ export function DashboardPage() {
     if (!metrics) return null;
     const lowEntry = metrics.riskDistribution.find((d) => d.name === 'Low');
     const mediumEntry = metrics.riskDistribution.find((d) => d.name === 'Medium');
-    const txTotal = Array.isArray(metrics.volumeByDay)
-      ? metrics.volumeByDay.reduce((sum, d) => sum + (Number(d.txCount) || 0), 0)
-      : null;
+    const txTotal =
+      typeof metrics.totalTransactions === 'number'
+        ? metrics.totalTransactions
+        : Array.isArray(metrics.volumeByDay)
+          ? metrics.volumeByDay.reduce((sum, d) => sum + (Number(d.txCount) || 0), 0)
+          : null;
 
     return {
-      lowRiskWallets: lowEntry ? lowEntry.value : null,
-      mediumRiskWallets: mediumEntry ? mediumEntry.value : null,
+      lowRiskWallets:
+        typeof metrics.lowRiskWallets === 'number'
+          ? metrics.lowRiskWallets
+          : lowEntry
+            ? lowEntry.value
+            : null,
+      mediumRiskWallets:
+        typeof metrics.mediumRiskWallets === 'number'
+          ? metrics.mediumRiskWallets
+          : mediumEntry
+            ? mediumEntry.value
+            : null,
       totalTransactions: txTotal,
-      activeInvestigations: casesStats
-        ? casesStats.openCases + casesStats.inProgressCases
-        : null,
+      completedMlAnalyses:
+        typeof metrics.completedMlAnalyses === 'number'
+          ? metrics.completedMlAnalyses
+          : null,
+      activeInvestigations:
+        typeof metrics.activeInvestigations === 'number'
+          ? metrics.activeInvestigations
+          : casesStats
+            ? casesStats.openCases + casesStats.inProgressCases
+            : null,
     };
   }, [metrics, casesStats]);
 
@@ -393,10 +416,18 @@ export function DashboardPage() {
         return (
           <InteractiveStatCard
             title="AI Analyses"
-            value={metrics?.totalAnalyses}
+            value={
+              metrics?.dataSource === 'backend' && kpiStats?.completedMlAnalyses !== null
+                ? kpiStats?.completedMlAnalyses
+                : metrics?.totalAnalyses
+            }
             loading={metricsLoading && !metrics}
-            subtitle="Completed ML evaluations"
-            description="Inspect completed wallet risk evaluations and Explainable AI feature attributions."
+            subtitle={
+              metrics?.dataSource === 'backend' && typeof kpiStats?.completedMlAnalyses === 'number'
+                ? `${kpiStats.completedMlAnalyses} ML model · ${Math.max(0, (metrics?.totalAnalyses ?? 0) - kpiStats.completedMlAnalyses)} rule-based`
+                : 'Illustrative demo evaluations'
+            }
+            description="Inspect completed ML wallet evaluations and Explainable AI feature attributions."
             badge={metrics ? dataBadge : undefined}
             icon={Brain}
             accentColor="purple"
@@ -1066,6 +1097,19 @@ export function DashboardPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {!useDemoMode && (
+                <select
+                  value={dateRange}
+                  onChange={(e) => setDateRange(e.target.value as DashboardDateRange)}
+                  aria-label="Filter dashboard metrics by date range"
+                  className="wra-select py-2 text-xs"
+                >
+                  <option value="all">All Time</option>
+                  <option value="7d">Last 7 Days</option>
+                  <option value="30d">Last 30 Days</option>
+                  <option value="90d">Last 90 Days</option>
+                </select>
+              )}
               <Link to="/analyze" className="wra-btn-primary">
                 <SearchCheck className="h-3.5 w-3.5" />
                 Analyze Wallet

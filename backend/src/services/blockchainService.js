@@ -2,81 +2,119 @@ const axios = require('axios');
 const env = require('../config/environment');
 const { AppError } = require('../middleware/errorMiddleware');
 const { isLiveChainSupported, isValidWalletAddress } = require('../utils/validators');
+const {
+  formatUnitsToNumber,
+  normalizeEtherscanNativeTx,
+  normalizeEtherscanErc20Tx,
+  normalizeAlchemyAssetTransfer,
+  deduplicateTransactions,
+} = require('../utils/transactionNormalizer');
 
-const WEI_PER_ETH = 1e18;
+const PROVIDER_TIMEOUT_MS = 12000;
+
+/**
+ * Scrub API keys, tokens, and sensitive URL paths from diagnostic logs & error messages.
+ */
+function sanitizeDiagnosticText(text) {
+  let out = String(text || '');
+  if (env.ETHERSCAN_API_KEY) {
+    out = out.split(env.ETHERSCAN_API_KEY).join('[REDACTED]');
+  }
+  if (env.ALCHEMY_API_KEY) {
+    out = out.split(env.ALCHEMY_API_KEY).join('[REDACTED]');
+  }
+  out = out.replace(/apikey=[^&\s]+/gi, 'apikey=[REDACTED]');
+  out = out.replace(/\/v2\/[A-Za-z0-9_-]{8,}/g, '/v2/[REDACTED]');
+  return out;
+}
+
+function logProviderDiagnostic(level, message, meta = {}) {
+  if (env.NODE_ENV === 'test') return;
+  const safeMeta = {};
+  for (const [k, v] of Object.entries(meta)) {
+    safeMeta[k] = typeof v === 'string' ? sanitizeDiagnosticText(v) : v;
+  }
+  const logger = level === 'error' ? console.error : console.warn;
+  logger(`[BlockchainProvider] ${sanitizeDiagnosticText(message)}`, safeMeta);
+}
+
+/**
+ * Classify Axios / provider HTTP failures into safe, user-facing AppError instances.
+ */
+function classifyProviderError(err, providerLabel) {
+  const status = err?.response?.status;
+  const code = err?.code || '';
+  const safeMsg = sanitizeDiagnosticText(err?.message || 'Unknown provider error');
+
+  if (status === 429) {
+    logProviderDiagnostic('warn', `${providerLabel} HTTP 429 rate limit`, { status, code });
+    return new AppError(
+      `Blockchain provider rate limit reached (${providerLabel}). Please retry shortly.`,
+      429
+    );
+  }
+
+  if (status === 401 || status === 403) {
+    logProviderDiagnostic('error', `${providerLabel} authentication rejected`, { status });
+    return new AppError(
+      `Configured API key was rejected by ${providerLabel} (HTTP ${status}). Verify your backend provider credentials.`,
+      502
+    );
+  }
+
+  if (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || /timeout/i.test(safeMsg)) {
+    logProviderDiagnostic('warn', `${providerLabel} request timed out`, { code });
+    return new AppError(
+      `Request to ${providerLabel} timed out. The blockchain provider may be slow or unreachable; please retry.`,
+      504
+    );
+  }
+
+  if (['ENOTFOUND', 'ECONNREFUSED', 'ECONNRESET', 'EAI_AGAIN', 'ENETUNREACH'].includes(code)) {
+    logProviderDiagnostic('error', `${providerLabel} network connection failed`, { code });
+    return new AppError(
+      `Unable to connect to ${providerLabel} (${code}). Please check network connectivity and try again.`,
+      502
+    );
+  }
+
+  if (status >= 500) {
+    logProviderDiagnostic('error', `${providerLabel} service error`, { status });
+    return new AppError(
+      `${providerLabel} is currently experiencing a service error (HTTP ${status}). Please try again later.`,
+      502
+    );
+  }
+
+  logProviderDiagnostic('error', `${providerLabel} request failed`, { status, code, message: safeMsg });
+  return new AppError(
+    `Failed to fetch transactions from ${providerLabel}: ${safeMsg}`,
+    502
+  );
+}
 
 function parseWeiToEth(weiValue) {
-  if (weiValue === undefined || weiValue === null || weiValue === '') return 0;
-  const numeric = Number(weiValue);
-  if (Number.isNaN(numeric)) return 0;
-  return Number((numeric / WEI_PER_ETH).toFixed(8));
+  return formatUnitsToNumber(weiValue, 18, 8);
 }
 
 function normalizeEtherscanTx(tx, walletLower) {
-  const from = (tx.from || '').toLowerCase();
-  const to = (tx.to || tx.contractAddress || '').toLowerCase();
-  const direction = to === walletLower && from !== walletLower ? 'incoming' : 'outgoing';
-  const tsSeconds = Number.parseInt(tx.timeStamp, 10);
-  const timestampMissing = Number.isNaN(tsSeconds) || tsSeconds <= 0;
-  const parsedIso = timestampMissing ? null : new Date(tsSeconds * 1000).toISOString();
-  const timestamp = parsedIso || new Date().toISOString();
-  const input = typeof tx.input === 'string' ? tx.input.trim() : '';
-  const hasCalldata = Boolean(input && input !== '0x' && input.length > 2);
-  const isContractDeployment = Boolean((!tx.to || tx.to === '') && tx.contractAddress);
-  const hasMethod = Boolean((tx.methodId && tx.methodId !== '0x') || (tx.functionName && tx.functionName.trim()));
+  return normalizeEtherscanNativeTx(tx, walletLower, 'ethereum');
+}
 
-  return {
-    hash: tx.hash,
-    timestamp,
-    rawTimestamp: parsedIso,
-    timestampMissing,
-    from,
-    to,
-    valueEth: parseWeiToEth(tx.value),
-    direction,
-    blockNumber: Number.parseInt(tx.blockNumber, 10) || 0,
-    status: tx.isError === '1' || tx.txreceipt_status === '0' ? 'failed' : 'confirmed',
-    assetType: 'native',
-    tokenSymbol: 'ETH',
-    isContractInteraction: hasCalldata || isContractDeployment || hasMethod,
-    isContractDeployment,
-  };
+function normalizeEtherscanTokenTx(tx, walletLower) {
+  return normalizeEtherscanErc20Tx(tx, walletLower, 'ethereum');
 }
 
 function normalizeAlchemyTransfer(transfer, direction) {
-  const blockNum = transfer.blockNum
-    ? Number.parseInt(transfer.blockNum, 16) || 0
-    : 0;
-  const rawTimestamp = transfer.metadata?.blockTimestamp || null;
-  const timestampMissing = !rawTimestamp || Number.isNaN(new Date(rawTimestamp).getTime());
-  const timestamp = timestampMissing ? new Date().toISOString() : rawTimestamp;
-  const isErc20 = transfer.category === 'erc20';
-
-  return {
-    hash: transfer.hash,
-    timestamp,
-    rawTimestamp: timestampMissing ? null : rawTimestamp,
-    timestampMissing,
-    from: (transfer.from || '').toLowerCase(),
-    to: (transfer.to || '').toLowerCase(),
-    valueEth: isErc20 ? 0 : Number(Number(transfer.value || 0).toFixed(8)),
-    tokenValue: isErc20 ? Number(Number(transfer.value || 0).toFixed(8)) : undefined,
-    tokenSymbol: transfer.asset || (isErc20 ? 'ERC20' : 'ETH'),
-    tokenAddress: transfer.rawContract?.address ? transfer.rawContract.address.toLowerCase() : undefined,
-    direction,
-    blockNumber: blockNum,
-    status: 'confirmed',
-    assetType: isErc20 ? 'erc20' : 'native',
-    uniqueId: transfer.uniqueId || undefined,
-    isContractInteraction: Boolean(isErc20 || transfer.category === 'internal' || transfer.rawContract?.address),
-    isContractDeployment: false,
-  };
+  return normalizeAlchemyAssetTransfer(transfer, direction, 'ethereum');
 }
 
 async function fetchFromEtherscan(walletAddress, maxLimit) {
+  const walletLower = walletAddress.toLowerCase();
   const pageSize = Math.min(100, maxLimit);
   const maxPages = Math.ceil(maxLimit / pageSize);
   const collected = [];
+  let incomplete = false;
 
   for (let page = 1; page <= maxPages; page += 1) {
     let response;
@@ -94,24 +132,15 @@ async function fetchFromEtherscan(walletAddress, maxLimit) {
           sort: 'desc',
           apikey: env.ETHERSCAN_API_KEY,
         },
-        timeout: 12000,
+        timeout: PROVIDER_TIMEOUT_MS,
       });
     } catch (err) {
-      if (err.response?.status === 429) {
-        throw new AppError(
-          'Blockchain provider rate limit reached (Etherscan). Please retry shortly.',
-          429
-        );
-      }
-      throw new AppError(
-        `Failed to fetch transactions from Etherscan: ${err.message}`,
-        502
-      );
+      throw classifyProviderError(err, 'Etherscan');
     }
 
-    const data = response.data;
+    const data = response?.data;
     if (!data || typeof data !== 'object') {
-      throw new AppError('Received invalid response from Etherscan API.', 502);
+      throw new AppError('Received invalid response payload from Etherscan API.', 502);
     }
 
     if (data.status === '0') {
@@ -120,36 +149,44 @@ async function fetchFromEtherscan(walletAddress, maxLimit) {
       if (msg.includes('no transactions found') || resStr.includes('no transactions found')) {
         break;
       }
-      if (resStr.includes('rate limit') || msg.includes('rate limit')) {
+      if (resStr.includes('rate limit') || msg.includes('rate limit') || resStr.includes('max calls per sec')) {
+        logProviderDiagnostic('warn', 'Etherscan API-level rate limit hit', { page });
         throw new AppError(
           'Etherscan API rate limit reached. Please retry after a moment.',
           429
         );
       }
-      if (resStr.includes('invalid api key')) {
+      if (resStr.includes('invalid api key') || resStr.includes('missing') && resStr.includes('api key')) {
+        logProviderDiagnostic('error', 'Etherscan rejected API key');
         throw new AppError('Configured ETHERSCAN_API_KEY was rejected by Etherscan.', 502);
       }
-      throw new AppError(
-        `Etherscan API error: ${data.result || data.message || 'Unknown error'}`,
-        502
-      );
+      const safeDetail = sanitizeDiagnosticText(data.result || data.message || 'Unknown error');
+      logProviderDiagnostic('error', 'Etherscan API returned status=0 error', { page, detail: safeDetail });
+      throw new AppError(`Etherscan API error: ${safeDetail}`, 502);
     }
 
     const rows = Array.isArray(data.result) ? data.result : [];
     for (const tx of rows) {
-      collected.push(normalizeEtherscanTx(tx, walletAddress.toLowerCase()));
-      if (collected.length >= maxLimit) break;
+      collected.push(normalizeEtherscanNativeTx(tx, walletLower, 'ethereum'));
     }
 
     if (rows.length < pageSize || collected.length >= maxLimit) {
+      if (rows.length >= pageSize && collected.length >= maxLimit) {
+        incomplete = true;
+      }
       break;
     }
   }
 
+  const deduped = deduplicateTransactions(collected);
+  const capped = deduped.transactions.slice(0, maxLimit);
+
   return {
     provider: 'etherscan',
-    transactions: collected.slice(0, maxLimit),
-    truncated: collected.length >= maxLimit,
+    transactions: capped,
+    truncated: incomplete || deduped.transactions.length > maxLimit,
+    duplicatesRemoved: deduped.duplicatesRemoved,
+    invalidSkipped: deduped.invalidSkipped,
   };
 }
 
@@ -177,31 +214,31 @@ async function fetchAlchemyDirection(url, params, direction, maxPerDirection) {
 
     let response;
     try {
-      response = await axios.post(url, rpcPayload, { timeout: 12000 });
+      response = await axios.post(url, rpcPayload, { timeout: PROVIDER_TIMEOUT_MS });
     } catch (err) {
-      if (err.response?.status === 429) {
+      throw classifyProviderError(err, 'Alchemy');
+    }
+
+    if (response?.data?.error) {
+      const rpcMsg = sanitizeDiagnosticText(response.data.error.message || 'Unknown RPC error');
+      const rpcCode = response.data.error.code;
+      if (rpcCode === 429 || /rate limit|compute unit|throughput/i.test(rpcMsg)) {
         throw new AppError(
           'Blockchain provider rate limit reached (Alchemy). Please retry shortly.',
           429
         );
       }
-      throw new AppError(
-        `Failed to fetch transactions from Alchemy: ${err.message}`,
-        502
-      );
+      if (rpcCode === -32600 && /api key|unauthorized|invalid/i.test(rpcMsg)) {
+        throw new AppError('Configured ALCHEMY_API_KEY was rejected by Alchemy.', 502);
+      }
+      logProviderDiagnostic('error', 'Alchemy RPC returned error', { rpcCode, rpcMsg });
+      throw new AppError(`Alchemy RPC error: ${rpcMsg}`, 502);
     }
 
-    if (response.data?.error) {
-      throw new AppError(
-        `Alchemy RPC error: ${response.data.error.message || 'Unknown RPC error'}`,
-        502
-      );
-    }
-
-    const result = response.data?.result || {};
+    const result = response?.data?.result || {};
     const transfers = Array.isArray(result.transfers) ? result.transfers : [];
     for (const tr of transfers) {
-      items.push(normalizeAlchemyTransfer(tr, direction));
+      items.push(normalizeAlchemyAssetTransfer(tr, direction, 'ethereum'));
       if (items.length >= maxPerDirection) break;
     }
     pageKey = result.pageKey;
@@ -219,21 +256,18 @@ async function fetchFromAlchemy(walletAddress, maxLimit) {
     fetchAlchemyDirection(url, { fromAddress: walletAddress }, 'outgoing', half),
   ]);
 
-  const mergedMap = new Map();
-  for (const tx of [...incoming, ...outgoing]) {
-    if (!mergedMap.has(tx.hash)) {
-      mergedMap.set(tx.hash, tx);
-    }
-  }
+  const deduped = deduplicateTransactions([...incoming, ...outgoing]);
 
-  const sorted = Array.from(mergedMap.values())
+  const sorted = deduped.transactions
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
     .slice(0, maxLimit);
 
   return {
     provider: 'alchemy',
     transactions: sorted,
-    truncated: incoming.length >= half || outgoing.length >= half,
+    truncated: incoming.length >= half || outgoing.length >= half || deduped.transactions.length > maxLimit,
+    duplicatesRemoved: deduped.duplicatesRemoved,
+    invalidSkipped: deduped.invalidSkipped,
   };
 }
 
@@ -269,80 +303,69 @@ async function fetchWalletTransactions(walletAddress, chain = 'ethereum') {
   );
 }
 
-function normalizeEtherscanTokenTx(tx, walletLower) {
-  const from = (tx.from || '').toLowerCase();
-  const to = (tx.to || '').toLowerCase();
-  const direction = to === walletLower && from !== walletLower ? 'incoming' : 'outgoing';
-  const tsSeconds = Number.parseInt(tx.timeStamp, 10);
-  const timestampMissing = Number.isNaN(tsSeconds) || tsSeconds <= 0;
-  const parsedIso = timestampMissing ? null : new Date(tsSeconds * 1000).toISOString();
-  const decimals = Math.min(Math.max(Number.parseInt(tx.tokenDecimal, 10) || 18, 0), 36);
-  const rawVal = Number(tx.value || 0);
-  const tokenValue = Number.isNaN(rawVal) ? 0 : Number((rawVal / 10 ** decimals).toFixed(8));
-
-  return {
-    hash: tx.hash,
-    timestamp: parsedIso || new Date().toISOString(),
-    rawTimestamp: parsedIso,
-    timestampMissing,
-    from,
-    to,
-    valueEth: 0, // Never mix ERC-20 quantities with ETH
-    tokenValue,
-    tokenSymbol: (tx.tokenSymbol || 'ERC20').trim(),
-    tokenName: (tx.tokenName || '').trim(),
-    tokenAddress: (tx.contractAddress || '').toLowerCase(),
-    direction,
-    blockNumber: Number.parseInt(tx.blockNumber, 10) || 0,
-    status: 'confirmed',
-    assetType: 'erc20',
-    logIndex: tx.logIndex !== undefined && tx.logIndex !== null ? String(tx.logIndex) : undefined,
-    isContractInteraction: true,
-    isContractDeployment: false,
-  };
-}
-
 async function fetchOptionalTokenTransfers(walletAddress, provider, maxLimit) {
   const walletLower = walletAddress.toLowerCase();
   try {
     if (provider === 'etherscan' && env.ETHERSCAN_API_KEY) {
-      const response = await axios.get('https://api.etherscan.io/v2/api', {
-        params: {
-          chainid: 1,
-          module: 'account',
-          action: 'tokentx',
-          address: walletAddress,
-          startblock: 0,
-          endblock: 99999999,
-          page: 1,
-          offset: Math.min(100, maxLimit),
-          sort: 'desc',
-          apikey: env.ETHERSCAN_API_KEY,
-        },
-        timeout: 12000,
-      });
+      const pageSize = Math.min(100, maxLimit);
+      const maxPages = Math.min(Math.ceil(maxLimit / pageSize), 2);
+      const collected = [];
+      let tokenTruncated = false;
 
-      const data = response?.data;
-      if (!data || typeof data !== 'object') {
-        return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
-      }
-      if (data.status === '0') {
-        const msg = String(data.message || '').toLowerCase();
-        const resStr = String(data.result || '').toLowerCase();
-        if (msg.includes('no transactions found') || resStr.includes('no transactions found')) {
-          return { tokenTransfers: [], tokenStatus: 'ok', tokenTruncated: false };
+      for (let page = 1; page <= maxPages; page += 1) {
+        const response = await axios.get('https://api.etherscan.io/v2/api', {
+          params: {
+            chainid: 1,
+            module: 'account',
+            action: 'tokentx',
+            address: walletAddress,
+            startblock: 0,
+            endblock: 99999999,
+            page,
+            offset: pageSize,
+            sort: 'desc',
+            apikey: env.ETHERSCAN_API_KEY,
+          },
+          timeout: PROVIDER_TIMEOUT_MS,
+        });
+
+        const data = response?.data;
+        if (!data || typeof data !== 'object') {
+          return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
         }
-        if (msg.includes('rate limit') || resStr.includes('rate limit')) {
-          return { tokenTransfers: [], tokenStatus: 'rate_limited', tokenTruncated: false };
+        if (data.status === '0') {
+          const msg = String(data.message || '').toLowerCase();
+          const resStr = String(data.result || '').toLowerCase();
+          if (msg.includes('no transactions found') || resStr.includes('no transactions found')) {
+            break;
+          }
+          if (msg.includes('rate limit') || resStr.includes('rate limit')) {
+            return {
+              tokenTransfers: deduplicateTransactions(collected).transactions,
+              tokenStatus: 'rate_limited',
+              tokenTruncated: true,
+            };
+          }
+          if (page === 1) {
+            return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
+          }
+          tokenTruncated = true;
+          break;
         }
-        return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
+
+        const rows = Array.isArray(data.result) ? data.result : [];
+        for (const tx of rows) {
+          collected.push(normalizeEtherscanErc20Tx(tx, walletLower, 'ethereum'));
+        }
+        if (rows.length < pageSize) break;
+        if (page === maxPages && rows.length >= pageSize) tokenTruncated = true;
       }
 
-      const rows = Array.isArray(data.result) ? data.result : [];
+      const deduped = deduplicateTransactions(collected);
       return {
-        tokenTransfers: rows.map((tx) => normalizeEtherscanTokenTx(tx, walletLower)),
+        tokenTransfers: deduped.transactions.slice(0, maxLimit),
         tokenStatus: 'ok',
-        tokenTruncated: rows.length >= Math.min(100, maxLimit),
+        tokenTruncated,
       };
     }
 
@@ -367,7 +390,7 @@ async function fetchOptionalTokenTransfers(walletAddress, provider, maxLimit) {
               },
             ],
           },
-          { timeout: 12000 }
+          { timeout: PROVIDER_TIMEOUT_MS }
         ),
         axios.post(
           url,
@@ -386,27 +409,33 @@ async function fetchOptionalTokenTransfers(walletAddress, provider, maxLimit) {
               },
             ],
           },
-          { timeout: 12000 }
+          { timeout: PROVIDER_TIMEOUT_MS }
         ),
       ]);
 
       const inTransfers = Array.isArray(inRes?.data?.result?.transfers)
-        ? inRes.data.result.transfers.map((t) => normalizeAlchemyTransfer(t, 'incoming'))
+        ? inRes.data.result.transfers.map((t) => normalizeAlchemyAssetTransfer(t, 'incoming', 'ethereum'))
         : [];
       const outTransfers = Array.isArray(outRes?.data?.result?.transfers)
-        ? outRes.data.result.transfers.map((t) => normalizeAlchemyTransfer(t, 'outgoing'))
+        ? outRes.data.result.transfers.map((t) => normalizeAlchemyAssetTransfer(t, 'outgoing', 'ethereum'))
         : [];
 
+      const deduped = deduplicateTransactions([...inTransfers, ...outTransfers]);
       return {
-        tokenTransfers: [...inTransfers, ...outTransfers],
+        tokenTransfers: deduped.transactions,
         tokenStatus: 'ok',
         tokenTruncated: inTransfers.length >= half || outTransfers.length >= half,
       };
     }
   } catch (err) {
-    if (err.response?.status === 429) {
+    if (err?.response?.status === 429) {
+      logProviderDiagnostic('warn', 'Optional ERC-20 transfer lookup rate limited', { provider });
       return { tokenTransfers: [], tokenStatus: 'rate_limited', tokenTruncated: false };
     }
+    logProviderDiagnostic('warn', 'Optional ERC-20 transfer lookup failed', {
+      provider,
+      message: err?.message || 'unknown',
+    });
     return { tokenTransfers: [], tokenStatus: 'unavailable', tokenTruncated: false };
   }
 
@@ -439,6 +468,48 @@ async function fetchWalletTransactionsDetailed(walletAddress, chain = 'ethereum'
   return {
     ...base,
     ...tokenResult,
+  };
+}
+
+function buildSingleTxResult(provider, normalizedHash, tx, receipt, timestamp) {
+  const blockNumber = tx.blockNumber ? Number.parseInt(tx.blockNumber, 16) : null;
+  const value = tx.value ? formatUnitsToNumber(tx.value, 18, 8) : 0;
+  const gasLimit = tx.gas ? Number.parseInt(tx.gas, 16) : null;
+  const gasUsed = receipt?.gasUsed ? Number.parseInt(receipt.gasUsed, 16) : null;
+  const gasPriceWeiHex = receipt?.effectiveGasPrice || tx.gasPrice || null;
+  const gasPriceWeiBig = gasPriceWeiHex ? BigInt(gasPriceWeiHex) : null;
+  const gasPriceGwei =
+    gasPriceWeiBig !== null
+      ? formatUnitsToNumber(gasPriceWeiBig.toString(), 9, 4)
+      : null;
+  const transactionFeeEth =
+    gasUsed !== null && Number.isFinite(gasUsed) && gasPriceWeiBig !== null
+      ? formatUnitsToNumber((BigInt(gasUsed) * gasPriceWeiBig).toString(), 18, 8)
+      : null;
+  const status =
+    receipt?.status === '0x0'
+      ? 'failed'
+      : receipt?.status === '0x1' || blockNumber
+        ? 'confirmed'
+        : 'unavailable';
+
+  return {
+    available: true,
+    provider,
+    transaction: {
+      transactionHash: normalizedHash,
+      fromAddress: tx.from ? tx.from.toLowerCase() : null,
+      toAddress: tx.to ? tx.to.toLowerCase() : null,
+      value,
+      assetSymbol: 'ETH',
+      timestamp,
+      status,
+      blockNumber: Number.isNaN(blockNumber) ? null : blockNumber,
+      gasLimit: Number.isNaN(gasLimit) ? null : gasLimit,
+      gasUsed: Number.isNaN(gasUsed) ? null : gasUsed,
+      gasPriceGwei,
+      transactionFeeEth,
+    },
   };
 }
 
@@ -522,49 +593,7 @@ async function fetchTransactionByHash(txHash, chain = 'ethereum') {
         }
       }
 
-      const blockNumber = tx.blockNumber ? Number.parseInt(tx.blockNumber, 16) : null;
-      const weiBig = tx.value ? Number(BigInt(tx.value)) : 0;
-      const value = Number.isFinite(weiBig) ? Number((weiBig / WEI_PER_ETH).toFixed(8)) : null;
-      const gasLimit = tx.gas ? Number.parseInt(tx.gas, 16) : null;
-      const gasUsed = receipt?.gasUsed ? Number.parseInt(receipt.gasUsed, 16) : null;
-      const gasPriceWeiHex = receipt?.effectiveGasPrice || tx.gasPrice || null;
-      const gasPriceWei = gasPriceWeiHex ? Number(BigInt(gasPriceWeiHex)) : null;
-      const gasPriceGwei =
-        gasPriceWei !== null && Number.isFinite(gasPriceWei)
-          ? Number((gasPriceWei / 1e9).toFixed(4))
-          : null;
-      const transactionFeeEth =
-        gasUsed !== null &&
-        Number.isFinite(gasUsed) &&
-        gasPriceWei !== null &&
-        Number.isFinite(gasPriceWei)
-          ? Number(((gasUsed * gasPriceWei) / WEI_PER_ETH).toFixed(8))
-          : null;
-      const status =
-        receipt?.status === '0x0'
-          ? 'failed'
-          : receipt?.status === '0x1' || blockNumber
-            ? 'confirmed'
-            : 'unavailable';
-
-      return {
-        available: true,
-        provider: 'etherscan',
-        transaction: {
-          transactionHash: normalizedHash,
-          fromAddress: tx.from ? tx.from.toLowerCase() : null,
-          toAddress: tx.to ? tx.to.toLowerCase() : null,
-          value,
-          assetSymbol: 'ETH',
-          timestamp,
-          status,
-          blockNumber: Number.isNaN(blockNumber) ? null : blockNumber,
-          gasLimit: Number.isNaN(gasLimit) ? null : gasLimit,
-          gasUsed: Number.isNaN(gasUsed) ? null : gasUsed,
-          gasPriceGwei,
-          transactionFeeEth,
-        },
-      };
+      return buildSingleTxResult('etherscan', normalizedHash, tx, receipt, timestamp);
     }
 
     if (env.ALCHEMY_API_KEY) {
@@ -616,54 +645,12 @@ async function fetchTransactionByHash(txHash, chain = 'ethereum') {
         }
       }
 
-      const blockNumber = tx.blockNumber ? Number.parseInt(tx.blockNumber, 16) : null;
-      const weiBig = tx.value ? Number(BigInt(tx.value)) : 0;
-      const value = Number.isFinite(weiBig) ? Number((weiBig / WEI_PER_ETH).toFixed(8)) : null;
-      const gasLimit = tx.gas ? Number.parseInt(tx.gas, 16) : null;
-      const gasUsed = receipt?.gasUsed ? Number.parseInt(receipt.gasUsed, 16) : null;
-      const gasPriceWeiHex = receipt?.effectiveGasPrice || tx.gasPrice || null;
-      const gasPriceWei = gasPriceWeiHex ? Number(BigInt(gasPriceWeiHex)) : null;
-      const gasPriceGwei =
-        gasPriceWei !== null && Number.isFinite(gasPriceWei)
-          ? Number((gasPriceWei / 1e9).toFixed(4))
-          : null;
-      const transactionFeeEth =
-        gasUsed !== null &&
-        Number.isFinite(gasUsed) &&
-        gasPriceWei !== null &&
-        Number.isFinite(gasPriceWei)
-          ? Number(((gasUsed * gasPriceWei) / WEI_PER_ETH).toFixed(8))
-          : null;
-      const status =
-        receipt?.status === '0x0'
-          ? 'failed'
-          : receipt?.status === '0x1' || blockNumber
-            ? 'confirmed'
-            : 'unavailable';
-
-      return {
-        available: true,
-        provider: 'alchemy',
-        transaction: {
-          transactionHash: normalizedHash,
-          fromAddress: tx.from ? tx.from.toLowerCase() : null,
-          toAddress: tx.to ? tx.to.toLowerCase() : null,
-          value,
-          assetSymbol: 'ETH',
-          timestamp,
-          status,
-          blockNumber: Number.isNaN(blockNumber) ? null : blockNumber,
-          gasLimit: Number.isNaN(gasLimit) ? null : gasLimit,
-          gasUsed: Number.isNaN(gasUsed) ? null : gasUsed,
-          gasPriceGwei,
-          transactionFeeEth,
-        },
-      };
+      return buildSingleTxResult('alchemy', normalizedHash, tx, receipt, timestamp);
     }
   } catch (err) {
     return {
       available: false,
-      reason: `Blockchain provider lookup unavailable: ${err.message}`,
+      reason: `Blockchain provider lookup unavailable: ${sanitizeDiagnosticText(err?.message || 'unknown error')}`,
     };
   }
 
@@ -678,4 +665,6 @@ module.exports = {
   normalizeEtherscanTokenTx,
   normalizeAlchemyTransfer,
   parseWeiToEth,
+  sanitizeDiagnosticText,
+  classifyProviderError,
 };

@@ -205,7 +205,7 @@ describe('Customizable Dashboard Preferences APIs', () => {
       riskScore: 42,
       riskLevel: 'MEDIUM',
       riskCategory: 'Medium',
-      analysisSource: 'demo',
+      analysisSource: 'live',
       totalTransactions: 10,
       incomingTransactions: 6,
       outgoingTransactions: 4,

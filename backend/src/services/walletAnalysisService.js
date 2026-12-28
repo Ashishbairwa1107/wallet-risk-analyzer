@@ -21,12 +21,20 @@ const DISCLAIMER_TEXT =
 
 function buildTimeline(transactions) {
   const byDay = new Map();
-  const sorted = [...transactions].sort(
+  const dated = transactions.filter(
+    (tx) =>
+      tx &&
+      !tx.timestampMissing &&
+      tx.assetType !== 'erc20' &&
+      tx.timestamp &&
+      !Number.isNaN(new Date(tx.timestamp).getTime())
+  );
+  const sorted = [...dated].sort(
     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
   );
 
   for (const tx of sorted) {
-    const day = String(tx.timestamp).slice(0, 10);
+    const day = new Date(tx.timestamp).toISOString().slice(0, 10);
     const entry = byDay.get(day) || {
       date: day,
       txCount: 0,
@@ -37,11 +45,12 @@ function buildTimeline(transactions) {
       outgoingEth: 0,
     };
 
-    const val = Number(tx.valueEth) || 0;
+    const val = Number(tx.value !== undefined ? tx.value : tx.valueEth) || 0;
     entry.txCount += 1;
     entry.volumeEth = Number((entry.volumeEth + val).toFixed(6));
 
-    if (tx.direction === 'incoming') {
+    const direction = tx.transactionDirection || tx.direction;
+    if (direction === 'incoming') {
       entry.incomingCount += 1;
       entry.incomingEth = Number((entry.incomingEth + val).toFixed(6));
     } else {
@@ -149,13 +158,19 @@ function formatAnalysisResponse(doc, transactions = []) {
   const analysisId = doc._id ? doc._id.toString() : doc.analysisId;
   const formattedTransactions = transactions.map((tx) => ({
     hash: tx.transactionHash || tx.hash,
+    transactionHash: tx.transactionHash || tx.hash,
+    network: tx.network || doc.blockchain,
     timestamp: tx.timestamp instanceof Date ? tx.timestamp.toISOString() : tx.timestamp,
+    timestampMissing: Boolean(tx.timestampMissing),
     from: tx.fromAddress || tx.from,
     to: tx.toAddress || tx.to,
     valueEth: typeof tx.value === 'number' ? tx.value : tx.valueEth,
-    direction: tx.direction,
+    asset: tx.asset || tx.tokenSymbol || 'ETH',
+    assetType: tx.assetType || 'native',
+    gasUsed: tx.gasUsed ?? null,
+    direction: tx.direction || tx.transactionDirection,
     blockNumber: tx.blockNumber,
-    status: tx.status,
+    status: tx.status || tx.transactionStatus,
     counterpartyLabel: tx.counterpartyLabel,
     flaggedCounterparty: Boolean(tx.flaggedCounterparty),
   }));
@@ -193,6 +208,7 @@ function formatAnalysisResponse(doc, transactions = []) {
       totalIncomingValueEth: doc.incomingValue,
       totalOutgoingValueEth: doc.outgoingValue,
       averageTxValueEth: doc.averageTransactionValue,
+      medianTxValueEth: doc.featureSummary?.medianTransactionValue ?? null,
       uniqueCounterparties: doc.uniqueCounterparties,
     },
     timeline: doc.timeline || [],
@@ -200,6 +216,11 @@ function formatAnalysisResponse(doc, transactions = []) {
     networkGraph: doc.networkGraph || { nodes: [], edges: [] },
     network: doc.networkGraph || { nodes: [], edges: [] },
     riskBreakdown: doc.riskBreakdown || [],
+    riskMethodology: doc.riskMethodology || null,
+    mlAssessment: doc.mlAssessment || null,
+    ruleBasedBaseline: doc.ruleBasedBaseline || null,
+    dataCoverage: doc.dataCoverage || null,
+    dataLimitations: Array.isArray(doc.dataLimitations) ? doc.dataLimitations : [],
     featureSummary: doc.featureSummary || {},
     disclaimer: doc.disclaimer || DISCLAIMER_TEXT,
   };
@@ -216,37 +237,98 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
   const normalizedAddress = check.normalized;
 
   // 1. Fetch public transactions from configured blockchain provider
-  const { provider, transactions, truncated } = await fetchWalletTransactions(
-    normalizedAddress,
-    chain
-  );
+  const {
+    provider,
+    transactions,
+    truncated,
+    duplicatesRemoved = 0,
+    invalidSkipped = 0,
+  } = await fetchWalletTransactions(normalizedAddress, chain);
 
-  // 2. Compute behavioral features & rule-based baseline
+  // 2. Compute behavioral features & transparent rule-based baseline
   const baseline = calculateBehavioralRiskAssessment(
     normalizedAddress,
     transactions,
     env.RISK_THRESHOLDS
   );
 
-  // 3. Query Python ML microservice (gracefully degrades if disabled/unavailable)
-  const mlResult = await predictWalletRisk(baseline.features, chain);
-
-  const finalScore =
-    mlResult.modelAvailable && typeof mlResult.riskScore === 'number'
-      ? clampScore(mlResult.riskScore)
-      : baseline.riskScore;
-  const classification = classifyRisk(finalScore, env.RISK_THRESHOLDS);
-
-  const modelVersion = mlResult.modelAvailable
-    ? mlResult.modelVersion
-    : 'rule-based-baseline-v1';
-
-  const summaryNote = mlResult.modelAvailable
-    ? `${mlResult.message} (Provider: ${provider}, Model: ${modelVersion}).`
-    : `${baseline.summaryNote} [${mlResult.message}] (Provider: ${provider}${truncated ? `, capped at ${transactions.length} most recent txs` : ''}).`;
-
   const timeline = buildTimeline(transactions);
   const networkGraph = buildNetworkGraph(normalizedAddress, transactions);
+
+  // 3. Query Python ML microservice (gracefully degrades if disabled/unavailable/invalid)
+  const mlResult = await predictWalletRisk(baseline.features, chain, networkGraph.edges);
+
+  const usingMlScore = mlResult.modelAvailable && typeof mlResult.riskScore === 'number';
+  const finalScore = usingMlScore ? clampScore(mlResult.riskScore) : baseline.riskScore;
+  const classification = classifyRisk(finalScore, env.RISK_THRESHOLDS);
+
+  const modelVersion = usingMlScore ? mlResult.modelVersion : 'rule-based-baseline-v1';
+
+  const mlAssessment = {
+    status: mlResult.mlStatus,
+    modelAvailable: Boolean(mlResult.modelAvailable),
+    modelVersion: usingMlScore ? mlResult.modelVersion : null,
+    prediction: mlResult.prediction,
+    riskScore: mlResult.riskScore,
+    riskLevel: mlResult.riskLevel,
+    confidence: mlResult.confidence,
+    calibrated: Boolean(mlResult.calibrated),
+    explanations: Array.isArray(mlResult.explanations) ? mlResult.explanations : [],
+    errorCode: mlResult.errorCode || null,
+    message: mlResult.message,
+  };
+
+  const ruleBasedBaseline = {
+    version: 'rule-based-baseline-v1',
+    riskScore: baseline.riskScore,
+    riskCategory: baseline.riskCategory,
+    riskLevel: baseline.riskLevel,
+    isMachineLearning: false,
+  };
+
+  const riskMethodology = usingMlScore
+    ? {
+        type: 'trained_ml_model',
+        version: modelVersion,
+        isCalibratedProbability: Boolean(mlResult.calibrated),
+        scoreRange: '0-100',
+        note: mlResult.calibrated
+          ? 'Score derived from calibrated probability output of the loaded wallet-level ML model.'
+          : 'Score derived from uncalibrated output of the loaded wallet-level ML model scaled to 0–100; interpret as a relative risk indicator, not a calibrated probability of criminal activity.',
+      }
+    : baseline.riskMethodology;
+
+  const dataCoverage = {
+    provider,
+    network: chain,
+    assetUnit: baseline.features.assetUnit,
+    sampleSize: baseline.features.sampleSize,
+    totalRetrieved: transactions.length,
+    truncated: Boolean(truncated),
+    duplicatesRemoved,
+    invalidSkipped,
+    validTimestampCount: baseline.features.validTimestampCount,
+    missingTimestampCount: baseline.features.missingTimestampCount,
+    excludedNonNativeCount: baseline.features.excludedNonNativeCount,
+    firstTransactionDate: baseline.features.firstTransactionDate || null,
+    lastTransactionDate: baseline.features.lastTransactionDate || null,
+  };
+
+  const dataLimitations = [...(baseline.dataLimitations || [])];
+  if (truncated) {
+    dataLimitations.push(
+      `History was capped at ${transactions.length} most recent native transactions due to provider fetch limits.`
+    );
+  }
+  if (!usingMlScore) {
+    dataLimitations.push(
+      'No compatible trained Ethereum wallet ML model was applied; risk score reflects transparent rule-based behavioral indicators rather than ML inference.'
+    );
+  }
+
+  const summaryNote = usingMlScore
+    ? `${mlResult.message} (Provider: ${provider}, Model: ${modelVersion}).`
+    : `${baseline.summaryNote} [${mlResult.message}] (Provider: ${provider}${truncated ? `, capped at ${transactions.length} most recent txs` : ''}).`;
 
   const analysisPayload = {
     userId,
@@ -255,7 +337,7 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
     riskScore: finalScore,
     riskLevel: classification.riskLevel,
     riskCategory: classification.riskCategory,
-    confidence: mlResult.modelAvailable ? mlResult.confidence : null,
+    confidence: usingMlScore ? mlResult.confidence : null,
     analysisSource: 'live',
     totalTransactions: baseline.features.totalTransactions,
     incomingTransactions: baseline.features.incomingTransactions,
@@ -279,6 +361,11 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
     timeline,
     networkGraph,
     riskBreakdown: baseline.riskBreakdown,
+    riskMethodology,
+    mlAssessment,
+    ruleBasedBaseline,
+    dataCoverage,
+    dataLimitations,
     summaryNote,
     modelVersion,
     mlStatus: mlResult.mlStatus,
@@ -292,14 +379,19 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
     if (cappedTxs.length > 0) {
       const txDocs = cappedTxs.map((tx) => ({
         analysisId: savedAnalysis._id,
-        transactionHash: tx.hash,
-        fromAddress: tx.from,
-        toAddress: tx.to,
-        value: tx.valueEth,
+        transactionHash: tx.transactionHash || tx.hash,
+        network: tx.network || chain,
+        fromAddress: tx.fromAddress || tx.from,
+        toAddress: tx.toAddress || tx.to,
+        value: tx.value !== undefined ? tx.value : tx.valueEth,
+        asset: tx.asset || tx.tokenSymbol || 'ETH',
+        assetType: tx.assetType || 'native',
+        gasUsed: tx.gasUsed ?? null,
         timestamp: new Date(tx.timestamp),
+        timestampMissing: Boolean(tx.timestampMissing),
         blockNumber: tx.blockNumber,
-        direction: tx.direction,
-        status: tx.status,
+        direction: tx.direction || tx.transactionDirection,
+        status: tx.status || tx.transactionStatus,
         counterpartyLabel: tx.counterpartyLabel,
         flaggedCounterparty: Boolean(tx.flaggedCounterparty),
       }));
@@ -319,18 +411,26 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
       }
     }
 
-    return formatAnalysisResponse(savedAnalysis, cappedTxs.map((tx) => ({
-      transactionHash: tx.hash,
-      timestamp: tx.timestamp,
-      fromAddress: tx.from,
-      toAddress: tx.to,
-      value: tx.valueEth,
-      direction: tx.direction,
-      blockNumber: tx.blockNumber,
-      status: tx.status,
-      counterpartyLabel: tx.counterpartyLabel,
-      flaggedCounterparty: Boolean(tx.flaggedCounterparty),
-    })));
+    return formatAnalysisResponse(
+      savedAnalysis,
+      cappedTxs.map((tx) => ({
+        transactionHash: tx.transactionHash || tx.hash,
+        network: tx.network || chain,
+        timestamp: tx.timestamp,
+        timestampMissing: Boolean(tx.timestampMissing),
+        fromAddress: tx.fromAddress || tx.from,
+        toAddress: tx.toAddress || tx.to,
+        value: tx.value !== undefined ? tx.value : tx.valueEth,
+        asset: tx.asset || tx.tokenSymbol || 'ETH',
+        assetType: tx.assetType || 'native',
+        gasUsed: tx.gasUsed ?? null,
+        direction: tx.direction || tx.transactionDirection,
+        blockNumber: tx.blockNumber,
+        status: tx.status || tx.transactionStatus,
+        counterpartyLabel: tx.counterpartyLabel,
+        flaggedCounterparty: Boolean(tx.flaggedCounterparty),
+      }))
+    );
   }
 
   // Ephemeral non-persisted response for unauthenticated API callers

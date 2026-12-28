@@ -53,6 +53,16 @@ function errorHandler(err, req, res, next) {
     message = 'Request payload exceeds maximum allowed size.';
   }
 
+  // MongoDB network / connection errors
+  if (
+    err.name === 'MongoNetworkError' ||
+    err.name === 'MongoServerSelectionError' ||
+    err.name === 'MongooseServerSelectionError'
+  ) {
+    statusCode = 503;
+    message = 'Database service is temporarily unavailable. Please verify MongoDB connectivity.';
+  }
+
   if (env.NODE_ENV === 'development' && statusCode >= 500) {
     console.error('[Backend Error]', err.message);
   }

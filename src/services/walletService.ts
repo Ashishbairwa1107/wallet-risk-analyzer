@@ -252,10 +252,12 @@ export async function compareWallets(
 }
 
 export async function getDashboardMetrics(
-  options: ServiceOptions = {}
+  options: ServiceOptions & { range?: 'all' | '7d' | '30d' | '90d' } = {}
 ): Promise<DashboardMetrics> {
   if (!options.useDemoMode && isApiConfigured()) {
-    const { data } = await apiClient.get<DashboardMetrics>('/api/dashboard/metrics');
+    const params =
+      options.range && options.range !== 'all' ? { range: options.range } : undefined;
+    const { data } = await apiClient.get<DashboardMetrics>('/api/dashboard/metrics', { params });
     return { ...data, dataSource: 'backend' };
   }
   return DEMO_DASHBOARD_METRICS;

@@ -145,9 +145,14 @@ export function WalletResultPage() {
 
   const handleSaveAnalysis = async () => {
     if (!result) return;
+    if (result.dataSource === 'backend') {
+      setSaved(true);
+      toast.info('Live analysis is already persisted in MongoDB.');
+      return;
+    }
     await saveAnalysisLocally(result);
     setSaved(true);
-    toast.success('Analysis saved to local history');
+    toast.success('Demo analysis saved to local history');
   };
 
   if (loading) {
@@ -564,6 +569,33 @@ export function WalletResultPage() {
           chain={result.chain}
           isDemo={isDemo}
         />
+
+        {/* Data Coverage & Limitations */}
+        {!isDemo && (result.dataCoverage || (result.dataLimitations && result.dataLimitations.length > 0)) && (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 dark:border-[#263449] dark:bg-[#172033] dark:text-[#94A3B8]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-slate-900 dark:text-[#F8FAFC]">
+                Data Coverage &amp; Methodology Transparency
+              </strong>
+              {result.dataCoverage && (
+                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  Provider: {result.dataCoverage.provider} · Sample: {result.dataCoverage.sampleSize} native {result.dataCoverage.assetUnit} tx(s)
+                  {result.dataCoverage.truncated ? ' (capped)' : ''}
+                </span>
+              )}
+            </div>
+            {result.riskMethodology?.note && (
+              <p className="mt-1.5 leading-relaxed">{result.riskMethodology.note}</p>
+            )}
+            {result.dataLimitations && result.dataLimitations.length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed">
+                {result.dataLimitations.map((lim, idx) => (
+                  <li key={idx}>{lim}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {/* Academic Disclaimer */}
         <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-100/70 p-4 text-xs text-slate-600 dark:border-[#263449] dark:bg-[#111827] dark:text-[#94A3B8]">

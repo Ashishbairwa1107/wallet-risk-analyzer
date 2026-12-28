@@ -61,3 +61,53 @@ def test_contract_analyze_reports_unavailable_without_trained_artifact():
     assert body["predictions"] is None
     assert body["featureCoverage"]["providedFeatures"] == 4
     assert body["featureCoverage"]["expectedFeatures"] == 15
+
+
+def test_predict_rejects_invalid_feature_values():
+    # Negative transaction count should fail Pydantic validation (422)
+    payload = {
+        "wallet_features": {
+            "total_transactions": -5,
+            "incoming_transactions": 0,
+            "outgoing_transactions": 0,
+            "average_transaction_value": 1.0,
+            "unique_counterparties": 0,
+        },
+        "blockchain": "ethereum",
+    }
+    response = client.post("/predict", json=payload)
+    assert response.status_code == 422
+
+
+def test_predict_blocks_bitcoin_on_wallet_endpoint():
+    payload = {
+        "wallet_features": {
+            "total_transactions": 10,
+            "incoming_transactions": 5,
+            "outgoing_transactions": 5,
+            "average_transaction_value": 0.5,
+            "unique_counterparties": 3,
+        },
+        "blockchain": "bitcoin",
+    }
+    response = client.post("/predict", json=payload)
+    assert response.status_code == 422
+    assert "elliptic" in response.json()["detail"].lower()
+
+
+def test_elliptic_rejects_wrong_feature_length():
+    payload = {"features": [0.1] * 10}
+    response = client.post("/predict/elliptic", json=payload)
+    assert response.status_code == 422
+
+
+def test_model_registry_handles_corrupt_artifact_gracefully(tmp_path):
+    from app.models.model_loader import ModelRegistry
+
+    bad_model = tmp_path / "ethereum_wallet_model.joblib"
+    bad_model.write_bytes(b"not-a-valid-joblib-pickle")
+
+    registry = ModelRegistry(models_dir=tmp_path)
+    assert registry.ethereum_wallet_model is None
+    assert "ethereum_wallet_model" in registry.load_errors
+

@@ -86,8 +86,8 @@ export function AnalyzeWalletPage() {
         { useDemoMode, thresholds: settings.riskThresholds }
       );
 
-      await saveAnalysisLocally(result);
       if (result.dataSource === 'demo') {
+        await saveAnalysisLocally(result);
         recordDemoAnalysisNotifications(result);
       }
       await Promise.all([refreshWatchlist(), refreshNotifications()]);

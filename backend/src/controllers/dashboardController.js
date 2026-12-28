@@ -1,4 +1,7 @@
+const mongoose = require('mongoose');
 const WalletAnalysis = require('../models/WalletAnalysis');
+const InvestigationCase = require('../models/InvestigationCase');
+const Notification = require('../models/Notification');
 const User = require('../models/User');
 const { AppError } = require('../middleware/errorMiddleware');
 const {
@@ -14,100 +17,253 @@ const RISK_COLORS = {
   Critical: '#EF4444',
 };
 
+const RANGE_DAYS_MAP = {
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+  '1y': 365,
+};
+
+function parseDateRangeFilter(query = {}) {
+  const rawRange = typeof query.range === 'string' ? query.range.trim().toLowerCase() : 'all';
+  const rawStart = typeof query.startDate === 'string' ? query.startDate.trim() : '';
+  const rawEnd = typeof query.endDate === 'string' ? query.endDate.trim() : '';
+
+  const matchDate = {};
+  let startDateIso = null;
+  let endDateIso = null;
+  let appliedRange = 'all';
+
+  if (rawStart || rawEnd) {
+    if (rawStart) {
+      const s = new Date(rawStart);
+      if (Number.isNaN(s.getTime())) {
+        throw new AppError('Invalid startDate query parameter.', 400);
+      }
+      matchDate.$gte = s;
+      startDateIso = s.toISOString();
+    }
+    if (rawEnd) {
+      const e = new Date(rawEnd);
+      if (Number.isNaN(e.getTime())) {
+        throw new AppError('Invalid endDate query parameter.', 400);
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(rawEnd)) {
+        e.setUTCHours(23, 59, 59, 999);
+      }
+      matchDate.$lte = e;
+      endDateIso = e.toISOString();
+    }
+    appliedRange = 'custom';
+  } else if (RANGE_DAYS_MAP[rawRange]) {
+    const days = RANGE_DAYS_MAP[rawRange];
+    const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    matchDate.$gte = start;
+    startDateIso = start.toISOString();
+    appliedRange = rawRange;
+  }
+
+  return {
+    matchDate: Object.keys(matchDate).length > 0 ? matchDate : null,
+    range: appliedRange,
+    startDate: startDateIso,
+    endDate: endDateIso,
+  };
+}
+
 /**
  * GET /api/dashboard/metrics
- * Computes live dashboard KPIs and chart data from the authenticated user's MongoDB records.
+ * Computes live dashboard KPIs and chart data using MongoDB aggregation pipelines
+ * strictly scoped to the authenticated user's real (non-demo) records.
+ * Deduplicates per (walletAddress, blockchain) using the latest analysis for wallet-tier KPIs
+ * so re-analyzing the same wallet does not inflate wallet or transaction counts.
  */
 async function getDashboardMetrics(req, res, next) {
   try {
-    const analyses = await WalletAnalysis.find({ userId: req.user._id })
-      .sort({ createdAt: -1 })
-      .limit(200)
-      .lean();
-
-    const uniqueWallets = new Set();
-    let highRiskWallets = 0;
-    let suspiciousTransactions = 0;
-
-    const categoryCounts = {
-      Low: 0,
-      Medium: 0,
-      High: 0,
-      Critical: 0,
-    };
-
-    const byDate = new Map();
-
-    for (const item of analyses) {
-      uniqueWallets.add(item.walletAddress);
-      if (item.riskCategory === 'High' || item.riskCategory === 'Critical') {
-        highRiskWallets += 1;
-      }
-
-      const indicatorCount = Array.isArray(item.suspiciousIndicators)
-        ? item.suspiciousIndicators.filter((i) => i.severity !== 'low').length
-        : 0;
-      suspiciousTransactions += indicatorCount;
-
-      if (Object.prototype.hasOwnProperty.call(categoryCounts, item.riskCategory)) {
-        categoryCounts[item.riskCategory] += 1;
-      }
-
-      const dayKey = new Date(item.createdAt).toISOString().slice(0, 10);
-      const dayEntry = byDate.get(dayKey) || {
-        date: dayKey,
-        totalAnalyses: 0,
-        flaggedIndicators: 0,
-        volumeEth: 0,
-        txCount: 0,
-        incomingTx: 0,
-        outgoingTx: 0,
-        incomingEth: 0,
-        outgoingEth: 0,
-      };
-      dayEntry.totalAnalyses += 1;
-      dayEntry.flaggedIndicators += indicatorCount;
-      dayEntry.volumeEth = Number(
-        (dayEntry.volumeEth + (item.incomingValue || 0) + (item.outgoingValue || 0)).toFixed(4)
+    if (mongoose.connection.readyState !== 1) {
+      return next(
+        new AppError(
+          'Database is currently unavailable. Live dashboard metrics cannot be loaded.',
+          503
+        )
       );
-      dayEntry.txCount += item.totalTransactions || 0;
-      dayEntry.incomingTx += item.incomingTransactions || 0;
-      dayEntry.outgoingTx += item.outgoingTransactions || 0;
-      dayEntry.incomingEth = Number((dayEntry.incomingEth + (item.incomingValue || 0)).toFixed(4));
-      dayEntry.outgoingEth = Number((dayEntry.outgoingEth + (item.outgoingValue || 0)).toFixed(4));
-      byDate.set(dayKey, dayEntry);
     }
 
-    const sortedDays = Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+    const userId = new mongoose.Types.ObjectId(req.user._id);
+    const dateFilter = parseDateRangeFilter(req.query);
+
+    const baseMatch = {
+      userId,
+      analysisSource: { $ne: 'demo' },
+    };
+    if (dateFilter.matchDate) {
+      baseMatch.createdAt = dateFilter.matchDate;
+    }
+
+    const indicatorCountExpr = {
+      $size: {
+        $filter: {
+          input: { $ifNull: ['$suspiciousIndicators', []] },
+          as: 'ind',
+          cond: {
+            $and: [
+              { $ne: ['$$ind.severity', 'low'] },
+              { $ne: ['$$ind.id', 'ind-baseline-normal'] },
+              { $ne: ['$$ind.id', 'ind-no-activity'] },
+            ],
+          },
+        },
+      },
+    };
+
+    const [aggResult, activeInvestigations, unreadNotifications] = await Promise.all([
+      WalletAnalysis.aggregate([
+        { $match: baseMatch },
+        { $sort: { createdAt: -1 } },
+        {
+          $addFields: {
+            flaggedIndicatorCount: indicatorCountExpr,
+            dayKey: {
+              $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'UTC' },
+            },
+          },
+        },
+        {
+          $facet: {
+            // Total analyses & completed ML analyses (all runs in window)
+            analysisTotals: [
+              {
+                $group: {
+                  _id: null,
+                  totalAnalyses: { $sum: 1 },
+                  completedMlAnalyses: {
+                    $sum: { $cond: [{ $eq: ['$mlStatus', 'trained_model'] }, 1, 0] },
+                  },
+                },
+              },
+            ],
+            // Deduplicate by (walletAddress, blockchain) keeping the latest run
+            latestPerWallet: [
+              {
+                $group: {
+                  _id: {
+                    walletAddress: '$walletAddress',
+                    blockchain: '$blockchain',
+                  },
+                  riskCategory: { $first: '$riskCategory' },
+                  totalTransactions: { $first: { $ifNull: ['$totalTransactions', 0] } },
+                  flaggedIndicatorCount: { $first: '$flaggedIndicatorCount' },
+                },
+              },
+              {
+                $group: {
+                  _id: null,
+                  totalWalletsAnalyzed: { $sum: 1 },
+                  lowRiskWallets: {
+                    $sum: { $cond: [{ $eq: ['$riskCategory', 'Low'] }, 1, 0] },
+                  },
+                  mediumRiskWallets: {
+                    $sum: { $cond: [{ $eq: ['$riskCategory', 'Medium'] }, 1, 0] },
+                  },
+                  highOnlyRiskWallets: {
+                    $sum: { $cond: [{ $eq: ['$riskCategory', 'High'] }, 1, 0] },
+                  },
+                  criticalRiskWallets: {
+                    $sum: { $cond: [{ $eq: ['$riskCategory', 'Critical'] }, 1, 0] },
+                  },
+                  totalTransactions: { $sum: '$totalTransactions' },
+                  suspiciousTransactions: { $sum: '$flaggedIndicatorCount' },
+                },
+              },
+            ],
+            // Time-series trends grouped by UTC day
+            dailySeries: [
+              {
+                $group: {
+                  _id: '$dayKey',
+                  totalAnalyses: { $sum: 1 },
+                  flaggedIndicators: { $sum: '$flaggedIndicatorCount' },
+                  incomingTx: { $sum: { $ifNull: ['$incomingTransactions', 0] } },
+                  outgoingTx: { $sum: { $ifNull: ['$outgoingTransactions', 0] } },
+                  txCount: { $sum: { $ifNull: ['$totalTransactions', 0] } },
+                  incomingEth: { $sum: { $ifNull: ['$incomingValue', 0] } },
+                  outgoingEth: { $sum: { $ifNull: ['$outgoingValue', 0] } },
+                },
+              },
+              { $sort: { _id: 1 } },
+            ],
+          },
+        },
+      ]),
+      InvestigationCase.countDocuments({
+        userId,
+        isDeleted: { $ne: true },
+        status: { $in: ['Open', 'In Progress'] },
+      }),
+      Notification.countDocuments({
+        userId,
+        isRead: false,
+      }),
+    ]);
+
+    const facet = aggResult?.[0] || {};
+    const totalsDoc = facet.analysisTotals?.[0] || {};
+    const walletDoc = facet.latestPerWallet?.[0] || {};
+    const dailyDocs = Array.isArray(facet.dailySeries) ? facet.dailySeries : [];
+
+    const totalAnalyses = totalsDoc.totalAnalyses || 0;
+    const completedMlAnalyses = totalsDoc.completedMlAnalyses || 0;
+    const totalWalletsAnalyzed = walletDoc.totalWalletsAnalyzed || 0;
+    const lowRiskWallets = walletDoc.lowRiskWallets || 0;
+    const mediumRiskWallets = walletDoc.mediumRiskWallets || 0;
+    const highOnlyRiskWallets = walletDoc.highOnlyRiskWallets || 0;
+    const criticalRiskWallets = walletDoc.criticalRiskWallets || 0;
+    const highRiskWallets = highOnlyRiskWallets + criticalRiskWallets;
+    const totalTransactions = walletDoc.totalTransactions || 0;
+    const suspiciousTransactions = walletDoc.suspiciousTransactions || 0;
 
     return res.status(200).json({
       success: true,
-      totalWalletsAnalyzed: uniqueWallets.size,
+      totalWalletsAnalyzed,
+      lowRiskWallets,
+      mediumRiskWallets,
       highRiskWallets,
+      highOnlyRiskWallets,
+      criticalRiskWallets,
+      totalTransactions,
       suspiciousTransactions,
-      totalAnalyses: analyses.length,
-      riskDistribution: Object.entries(categoryCounts).map(([name, value]) => ({
-        name,
-        value,
-        color: RISK_COLORS[name],
-      })),
-      activityTrend: sortedDays.map((d) => ({
-        date: d.date,
+      totalAnalyses,
+      completedMlAnalyses,
+      activeInvestigations,
+      unreadNotifications,
+      riskDistribution: [
+        { name: 'Low', value: lowRiskWallets, color: RISK_COLORS.Low },
+        { name: 'Medium', value: mediumRiskWallets, color: RISK_COLORS.Medium },
+        { name: 'High', value: highOnlyRiskWallets, color: RISK_COLORS.High },
+        { name: 'Critical', value: criticalRiskWallets, color: RISK_COLORS.Critical },
+      ],
+      activityTrend: dailyDocs.map((d) => ({
+        date: d._id,
         totalAnalyses: d.totalAnalyses,
         flaggedIndicators: d.flaggedIndicators,
       })),
-      volumeByDay: sortedDays.map((d) => ({
-        day: d.date,
-        volumeEth: d.volumeEth,
-        txCount: d.txCount,
+      volumeByDay: dailyDocs.map((d) => ({
+        day: d._id,
+        volumeEth: Number(((d.incomingEth || 0) + (d.outgoingEth || 0)).toFixed(4)),
+        txCount: d.txCount || 0,
       })),
-      incomingVsOutgoing: sortedDays.map((d) => ({
-        date: d.date,
-        incomingTx: d.incomingTx,
-        outgoingTx: d.outgoingTx,
-        incomingEth: d.incomingEth,
-        outgoingEth: d.outgoingEth,
+      incomingVsOutgoing: dailyDocs.map((d) => ({
+        date: d._id,
+        incomingTx: d.incomingTx || 0,
+        outgoingTx: d.outgoingTx || 0,
+        incomingEth: Number((d.incomingEth || 0).toFixed(4)),
+        outgoingEth: Number((d.outgoingEth || 0).toFixed(4)),
       })),
+      dateFilter: {
+        range: dateFilter.range,
+        startDate: dateFilter.startDate,
+        endDate: dateFilter.endDate,
+      },
       dataSource: 'backend',
     });
   } catch (err) {

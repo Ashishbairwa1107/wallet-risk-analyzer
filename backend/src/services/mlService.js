@@ -1,12 +1,55 @@
 const axios = require('axios');
 const env = require('../config/environment');
 
+function logMlDiagnostic(level, message, meta = {}) {
+  if (env.NODE_ENV === 'test') return;
+  const logger = level === 'error' ? console.error : console.warn;
+  logger(`[MLService] ${message}`, meta);
+}
+
+function toFiniteNonNegative(value, fallback = 0) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return num;
+}
+
+function validateMlPredictionResponse(data) {
+  if (!data || typeof data !== 'object') {
+    return { valid: false, reason: 'ML service returned an empty or non-JSON payload.' };
+  }
+  if (typeof data.model_available !== 'boolean') {
+    return { valid: false, reason: 'ML service response missing boolean model_available field.' };
+  }
+  if (!data.model_available) {
+    return { valid: true, available: false };
+  }
+  if (
+    typeof data.risk_score !== 'number' ||
+    !Number.isFinite(data.risk_score) ||
+    data.risk_score < 0 ||
+    data.risk_score > 100
+  ) {
+    return { valid: false, reason: 'ML service returned an invalid risk_score outside 0–100.' };
+  }
+  if (data.confidence !== null && data.confidence !== undefined) {
+    if (
+      typeof data.confidence !== 'number' ||
+      !Number.isFinite(data.confidence) ||
+      data.confidence < 0 ||
+      data.confidence > 1
+    ) {
+      return { valid: false, reason: 'ML service returned an invalid confidence outside 0–1.' };
+    }
+  }
+  return { valid: true, available: true };
+}
+
 /**
  * Query the separate Python FastAPI ML microservice for wallet-level predictions.
  * Never returns a fabricated ML prediction if the service is disabled, unreachable,
- * or reports that no compatible trained model is available.
+ * returns an invalid payload, or reports that no compatible trained model is available.
  */
-async function predictWalletRisk(walletFeatures, blockchain = 'ethereum') {
+async function predictWalletRisk(walletFeatures, blockchain = 'ethereum', graphEdges = null) {
   if (!env.ML_SERVICE_ENABLED) {
     return {
       mlStatus: 'disabled',
@@ -16,40 +59,90 @@ async function predictWalletRisk(walletFeatures, blockchain = 'ethereum') {
       riskScore: null,
       riskLevel: null,
       confidence: null,
+      calibrated: false,
       explanations: [],
+      errorCode: 'ML_DISABLED',
       message: 'ML microservice integration is disabled (ML_SERVICE_ENABLED=false). Using rule-based behavioral baseline.',
     };
   }
 
+  if (!walletFeatures || typeof walletFeatures !== 'object') {
+    return {
+      mlStatus: 'error',
+      modelAvailable: false,
+      modelVersion: 'rule-based-baseline-v1',
+      prediction: null,
+      riskScore: null,
+      riskLevel: null,
+      confidence: null,
+      calibrated: false,
+      explanations: [],
+      errorCode: 'INVALID_FEATURES',
+      message: 'Invalid wallet features supplied for ML prediction. Falling back to rule-based behavioral baseline.',
+    };
+  }
+
+  const sanitizedGraphEdges = Array.isArray(graphEdges)
+    ? graphEdges
+        .filter((e) => e && typeof e.source === 'string' && typeof e.target === 'string' && e.source && e.target)
+        .slice(0, 200)
+        .map((e) => ({
+          source: e.source,
+          target: e.target,
+          weight: toFiniteNonNegative(e.totalVolumeEth ?? e.weight ?? e.txCount ?? 1, 1),
+        }))
+    : undefined;
+
+  const requestBody = {
+    wallet_features: {
+      total_transactions: Math.round(toFiniteNonNegative(walletFeatures.totalTransactions)),
+      incoming_transactions: Math.round(toFiniteNonNegative(walletFeatures.incomingTransactions)),
+      outgoing_transactions: Math.round(toFiniteNonNegative(walletFeatures.outgoingTransactions)),
+      incoming_value: toFiniteNonNegative(walletFeatures.incomingValue),
+      outgoing_value: toFiniteNonNegative(walletFeatures.outgoingValue),
+      average_transaction_value: toFiniteNonNegative(walletFeatures.averageTransactionValue),
+      max_transaction_value: toFiniteNonNegative(walletFeatures.maxTransactionValue),
+      unique_counterparties: Math.round(toFiniteNonNegative(walletFeatures.uniqueCounterparties)),
+      failed_transactions: Math.round(toFiniteNonNegative(walletFeatures.failedTransactions)),
+      tx_per_day: toFiniteNonNegative(walletFeatures.txPerDay),
+      pass_through_ratio: toFiniteNonNegative(walletFeatures.passThroughRatio),
+      rapid_turnaround_count: Math.round(toFiniteNonNegative(walletFeatures.rapidTurnaroundCount)),
+      top_counterparty_share: Math.min(1, toFiniteNonNegative(walletFeatures.topCounterpartyShare)),
+    },
+    blockchain,
+    ...(sanitizedGraphEdges && sanitizedGraphEdges.length > 0 ? { graph_edges: sanitizedGraphEdges } : {}),
+  };
+
   try {
     const response = await axios.post(
       `${env.ML_SERVICE_URL}/predict`,
-      {
-        wallet_features: {
-          total_transactions: walletFeatures.totalTransactions,
-          incoming_transactions: walletFeatures.incomingTransactions,
-          outgoing_transactions: walletFeatures.outgoingTransactions,
-          incoming_value: walletFeatures.incomingValue,
-          outgoing_value: walletFeatures.outgoingValue,
-          average_transaction_value: walletFeatures.averageTransactionValue,
-          max_transaction_value: walletFeatures.maxTransactionValue,
-          unique_counterparties: walletFeatures.uniqueCounterparties,
-          failed_transactions: walletFeatures.failedTransactions,
-          tx_per_day: walletFeatures.txPerDay,
-          pass_through_ratio: walletFeatures.passThroughRatio,
-          rapid_turnaround_count: walletFeatures.rapidTurnaroundCount,
-          top_counterparty_share: walletFeatures.topCounterpartyShare,
-        },
-        blockchain,
-      },
+      requestBody,
       {
         timeout: env.ML_SERVICE_TIMEOUT_MS,
         headers: { 'Content-Type': 'application/json' },
       }
     );
 
-    const data = response.data || {};
-    if (data.ml_status === 'ML model unavailable' || data.model_available === false) {
+    const data = response.data;
+    const validation = validateMlPredictionResponse(data);
+    if (!validation.valid) {
+      logMlDiagnostic('warn', 'ML /predict payload failed validation', { reason: validation.reason });
+      return {
+        mlStatus: 'error',
+        modelAvailable: false,
+        modelVersion: 'rule-based-baseline-v1',
+        prediction: null,
+        riskScore: null,
+        riskLevel: null,
+        confidence: null,
+        calibrated: false,
+        explanations: [],
+        errorCode: 'INVALID_ML_RESPONSE',
+        message: `ML service returned an invalid response (${validation.reason}). Falling back to rule-based behavioral baseline.`,
+      };
+    }
+
+    if (data.ml_status === 'ML model unavailable' || !validation.available) {
       return {
         mlStatus: 'unavailable',
         modelAvailable: false,
@@ -58,7 +151,9 @@ async function predictWalletRisk(walletFeatures, blockchain = 'ethereum') {
         riskScore: null,
         riskLevel: null,
         confidence: null,
+        calibrated: false,
         explanations: Array.isArray(data.explanations) ? data.explanations : [],
+        errorCode: 'MODEL_UNAVAILABLE',
         message:
           data.message ||
           'ML service responded that no compatible trained model is loaded. Using rule-based behavioral baseline.',
@@ -68,15 +163,37 @@ async function predictWalletRisk(walletFeatures, blockchain = 'ethereum') {
     return {
       mlStatus: 'trained_model',
       modelAvailable: true,
-      modelVersion: data.model_version || 'ml-v1',
+      modelVersion: typeof data.model_version === 'string' && data.model_version ? data.model_version : 'ml-v1',
       prediction: data.prediction || null,
-      riskScore: typeof data.risk_score === 'number' ? data.risk_score : null,
+      riskScore: Math.round(data.risk_score),
       riskLevel: data.risk_level || null,
       confidence: typeof data.confidence === 'number' ? data.confidence : null,
+      calibrated: Boolean(data.calibrated),
       explanations: Array.isArray(data.explanations) ? data.explanations : [],
+      errorCode: null,
       message: data.message || 'Prediction returned by Python ML service.',
     };
   } catch (err) {
+    const status = err?.response?.status;
+    const isTimeout = err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT' || /timeout/i.test(err?.message || '');
+    const errorCode = isTimeout
+      ? 'ML_TIMEOUT'
+      : status === 422
+        ? 'ML_INVALID_INPUT'
+        : 'ML_UNREACHABLE';
+
+    logMlDiagnostic('warn', 'ML /predict request failed', {
+      status: status || null,
+      code: err?.code || null,
+      errorCode,
+    });
+
+    const friendlyReason = isTimeout
+      ? `ML microservice request timed out after ${env.ML_SERVICE_TIMEOUT_MS}ms`
+      : status === 422
+        ? 'ML microservice rejected input features (HTTP 422)'
+        : `ML microservice unavailable (${err.message})`;
+
     return {
       mlStatus: 'error',
       modelAvailable: false,
@@ -85,8 +202,10 @@ async function predictWalletRisk(walletFeatures, blockchain = 'ethereum') {
       riskScore: null,
       riskLevel: null,
       confidence: null,
+      calibrated: false,
       explanations: [],
-      message: `ML microservice unavailable (${err.message}). Falling back to rule-based behavioral baseline.`,
+      errorCode,
+      message: `${friendlyReason}. Falling back to rule-based behavioral baseline.`,
     };
   }
 }

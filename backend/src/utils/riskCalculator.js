@@ -17,123 +17,284 @@ function classifyRisk(score, thresholds = env.RISK_THRESHOLDS) {
   return { riskCategory: 'Critical', riskLevel: 'CRITICAL' };
 }
 
+function computeMedian(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const raw =
+    sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+  return Number(raw.toFixed(6));
+}
+
+function computeStdDev(values, meanValue) {
+  if (values.length <= 1) return 0;
+  const sumSq = values.reduce((acc, v) => acc + (v - meanValue) ** 2, 0);
+  return Number(Math.sqrt(sumSq / values.length).toFixed(6));
+}
+
 /**
- * Extract quantitative behavioral features from normalized transactions.
+ * Extract quantitative wallet-level behavioral features from normalized native transactions.
+ *
+ * Asset-unit invariant:
+ *   ERC-20 token transfers (`assetType === 'erc20'`) are strictly excluded from native ETH
+ *   value sums, averages, medians, and variance metrics so units are never mixed.
+ *
+ * Feature definitions:
+ *   1. totalTransactions: Count of normalized native transactions analyzed (sampleSize).
+ *   2. incomingTransactions / outgoingTransactions: Count by direction relative to target wallet.
+ *   3. incomingValue / outgoingValue: Sum of native value transferred in/out (ETH).
+ *   4. averageTransactionValue: (incomingValue + outgoingValue) / totalTransactions.
+ *   5. medianTransactionValue: Statistical median of native transaction values.
+ *   6. minTransactionValue / maxTransactionValue: Extremes of native transaction values.
+ *   7. volumeStdDev / volumeCoefficientOfVariation: Population std dev and stdDev/mean (0 if mean=0).
+ *   8. uniqueCounterparties: Distinct non-self counterparty addresses interacted with.
+ *   9. repeatedCounterpartiesCount / repeatedCounterpartyInteractions: Counterparties with >= 2 txs.
+ *  10. topCounterpartyShare: (max single-counterparty tx count) / totalTransactions.
+ *  11. firstTransactionDate / lastTransactionDate: Earliest & latest valid observed timestamps.
+ *  12. windowDays / txPerDay / txPerWeek: Observed span (min 1 day) and transfer cadence.
+ *  13. activeDaysCount / dailyActivityDistribution / hourlyActivityDistribution: Temporal distribution.
+ *  14. failedTransactions / failedRatio: Reverted or failed native tx count and share.
+ *  15. passThroughRatio: outgoingValue / incomingValue (0 if incomingValue=0).
+ *  16. rapidTurnaroundCount: Outgoing txs occurring within 1h after a preceding incoming tx.
  */
-function extractBehavioralFeatures(walletAddress, transactions) {
-  const totalTransactions = transactions.length;
+function extractBehavioralFeatures(walletAddress, transactions = [], options = {}) {
+  const assetUnit = options.assetUnit || 'ETH';
+  const inputList = Array.isArray(transactions) ? transactions : [];
+
+  // Strictly separate native currency transactions from ERC-20 token transfers
+  const nativeTxs = inputList.filter((tx) => tx && tx.assetType !== 'erc20');
+  const excludedNonNativeCount = inputList.length - nativeTxs.length;
+  const totalTransactions = nativeTxs.length;
+
   if (totalTransactions === 0) {
     return {
+      assetUnit,
+      sampleSize: 0,
+      excludedNonNativeCount,
+      validTimestampCount: 0,
+      missingTimestampCount: 0,
       totalTransactions: 0,
       incomingTransactions: 0,
       outgoingTransactions: 0,
       incomingValue: 0,
       outgoingValue: 0,
       averageTransactionValue: 0,
+      medianTransactionValue: 0,
+      minTransactionValue: 0,
       maxTransactionValue: 0,
+      volumeStdDev: 0,
+      volumeCoefficientOfVariation: 0,
       uniqueCounterparties: 0,
+      repeatedCounterpartiesCount: 0,
+      repeatedCounterpartyInteractions: [],
       failedTransactions: 0,
       failedRatio: 0,
       windowDays: 0,
+      activeDaysCount: 0,
       txPerDay: 0,
+      txPerWeek: 0,
       passThroughRatio: 0,
       rapidTurnaroundCount: 0,
       topCounterpartyShare: 0,
       firstTransactionDate: '',
       lastTransactionDate: '',
+      dailyActivityDistribution: [],
+      hourlyActivityDistribution: Array(24).fill(0),
     };
   }
-
-  const sorted = [...transactions].sort(
-    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-  );
 
   let incomingTransactions = 0;
   let outgoingTransactions = 0;
   let incomingValue = 0;
   let outgoingValue = 0;
+  let minTransactionValue = Infinity;
   let maxTransactionValue = 0;
   let failedTransactions = 0;
 
-  const counterpartyCounts = new Map();
-  const walletLower = walletAddress.toLowerCase();
+  const values = [];
+  const counterpartyStats = new Map();
+  const walletLower = String(walletAddress || '').toLowerCase();
 
-  for (const tx of sorted) {
-    const val = Number(tx.valueEth) || 0;
+  const datedTxs = [];
+  let missingTimestampCount = 0;
+  const byDay = new Map();
+  const hourlyActivityDistribution = Array(24).fill(0);
+
+  for (const tx of nativeTxs) {
+    const rawVal = tx.value !== undefined ? tx.value : tx.valueEth;
+    const val = Number.isFinite(Number(rawVal)) && Number(rawVal) >= 0 ? Number(rawVal) : 0;
+    values.push(val);
+
+    if (val < minTransactionValue) minTransactionValue = val;
     if (val > maxTransactionValue) maxTransactionValue = val;
-    if (tx.status === 'failed') failedTransactions += 1;
 
-    if (tx.direction === 'incoming') {
+    const status = tx.transactionStatus || tx.status;
+    if (status === 'failed') failedTransactions += 1;
+
+    const direction = tx.transactionDirection || tx.direction;
+    const fromAddr = String(tx.fromAddress || tx.from || '').toLowerCase();
+    const toAddr = String(tx.toAddress || tx.to || '').toLowerCase();
+
+    let counterparty = '';
+    if (direction === 'incoming') {
       incomingTransactions += 1;
       incomingValue += val;
-      if (tx.from && tx.from.toLowerCase() !== walletLower) {
-        const cp = tx.from.toLowerCase();
-        counterpartyCounts.set(cp, (counterpartyCounts.get(cp) || 0) + 1);
-      }
+      if (fromAddr && fromAddr !== walletLower) counterparty = fromAddr;
     } else {
       outgoingTransactions += 1;
       outgoingValue += val;
-      if (tx.to && tx.to.toLowerCase() !== walletLower) {
-        const cp = tx.to.toLowerCase();
-        counterpartyCounts.set(cp, (counterpartyCounts.get(cp) || 0) + 1);
+      if (toAddr && toAddr !== walletLower) counterparty = toAddr;
+    }
+
+    if (counterparty) {
+      const existing = counterpartyStats.get(counterparty) || {
+        address: counterparty,
+        count: 0,
+        incomingCount: 0,
+        outgoingCount: 0,
+        volumeEth: 0,
+      };
+      existing.count += 1;
+      if (direction === 'incoming') existing.incomingCount += 1;
+      else existing.outgoingCount += 1;
+      existing.volumeEth = Number((existing.volumeEth + val).toFixed(6));
+      counterpartyStats.set(counterparty, existing);
+    }
+
+    const hasObservedTimestamp =
+      !tx.timestampMissing &&
+      tx.rawTimestamp !== null &&
+      tx.timestamp !== undefined &&
+      tx.timestamp !== null &&
+      !Number.isNaN(new Date(tx.timestamp).getTime());
+
+    if (hasObservedTimestamp) {
+      const ms = new Date(tx.timestamp).getTime();
+      const iso = new Date(ms).toISOString();
+      datedTxs.push({ ms, iso, direction });
+
+      const dayKey = iso.slice(0, 10);
+      const dayEntry = byDay.get(dayKey) || { date: dayKey, txCount: 0, volumeEth: 0 };
+      dayEntry.txCount += 1;
+      dayEntry.volumeEth = Number((dayEntry.volumeEth + val).toFixed(6));
+      byDay.set(dayKey, dayEntry);
+
+      const utcHour = new Date(ms).getUTCHours();
+      if (utcHour >= 0 && utcHour < 24) {
+        hourlyActivityDistribution[utcHour] += 1;
       }
+    } else {
+      missingTimestampCount += 1;
     }
   }
+
+  datedTxs.sort((a, b) => a.ms - b.ms);
 
   // Rapid turnaround: outgoing tx occurring within 1 hour after an incoming tx
   let rapidTurnaroundCount = 0;
   let lastIncomingMs = null;
-  for (const tx of sorted) {
-    const ts = new Date(tx.timestamp).getTime();
-    if (tx.direction === 'incoming') {
-      lastIncomingMs = ts;
-    } else if (lastIncomingMs !== null && ts - lastIncomingMs <= 3600 * 1000 && ts >= lastIncomingMs) {
+  for (const item of datedTxs) {
+    if (item.direction === 'incoming') {
+      lastIncomingMs = item.ms;
+    } else if (
+      lastIncomingMs !== null &&
+      item.ms - lastIncomingMs <= 3600 * 1000 &&
+      item.ms >= lastIncomingMs
+    ) {
       rapidTurnaroundCount += 1;
     }
   }
 
-  const firstMs = new Date(sorted[0].timestamp).getTime();
-  const lastMs = new Date(sorted[sorted.length - 1].timestamp).getTime();
-  const windowDays = Math.max(1, Number(((lastMs - firstMs) / (1000 * 60 * 60 * 24)).toFixed(2)));
+  const validTimestampCount = datedTxs.length;
+  const firstTransactionDate = validTimestampCount > 0 ? datedTxs[0].iso : '';
+  const lastTransactionDate = validTimestampCount > 0 ? datedTxs[validTimestampCount - 1].iso : '';
+  const windowDays =
+    validTimestampCount > 0
+      ? Math.max(
+          1,
+          Number(((datedTxs[validTimestampCount - 1].ms - datedTxs[0].ms) / (1000 * 60 * 60 * 24)).toFixed(2))
+        )
+      : 0;
+
   const totalVolume = incomingValue + outgoingValue;
   const averageTransactionValue = Number((totalVolume / totalTransactions).toFixed(6));
-  const txPerDay = Number((totalTransactions / windowDays).toFixed(2));
+  const medianTransactionValue = computeMedian(values);
+  const volumeStdDev = computeStdDev(values, averageTransactionValue);
+  const volumeCoefficientOfVariation =
+    averageTransactionValue > 0
+      ? Number((volumeStdDev / averageTransactionValue).toFixed(4))
+      : 0;
+
+  const txPerDay = windowDays > 0 ? Number((totalTransactions / windowDays).toFixed(2)) : 0;
+  const txPerWeek =
+    windowDays > 0 ? Number(((totalTransactions / Math.max(windowDays, 1)) * 7).toFixed(2)) : 0;
   const passThroughRatio =
     incomingValue > 0 ? Number((outgoingValue / incomingValue).toFixed(3)) : 0;
 
   let maxCpCount = 0;
-  for (const count of counterpartyCounts.values()) {
-    if (count > maxCpCount) maxCpCount = count;
+  const repeatedCounterpartyInteractions = [];
+  for (const cp of counterpartyStats.values()) {
+    if (cp.count > maxCpCount) maxCpCount = cp.count;
+    if (cp.count >= 2) {
+      repeatedCounterpartyInteractions.push(cp);
+    }
   }
+  repeatedCounterpartyInteractions.sort((a, b) => b.count - a.count || b.volumeEth - a.volumeEth);
+
   const topCounterpartyShare = Number((maxCpCount / totalTransactions).toFixed(3));
   const failedRatio = Number((failedTransactions / totalTransactions).toFixed(3));
+  const dailyActivityDistribution = Array.from(byDay.values()).sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
 
   return {
+    assetUnit,
+    sampleSize: totalTransactions,
+    excludedNonNativeCount,
+    validTimestampCount,
+    missingTimestampCount,
     totalTransactions,
     incomingTransactions,
     outgoingTransactions,
     incomingValue: Number(incomingValue.toFixed(6)),
     outgoingValue: Number(outgoingValue.toFixed(6)),
     averageTransactionValue,
+    medianTransactionValue,
+    minTransactionValue: Number.isFinite(minTransactionValue)
+      ? Number(minTransactionValue.toFixed(6))
+      : 0,
     maxTransactionValue: Number(maxTransactionValue.toFixed(6)),
-    uniqueCounterparties: counterpartyCounts.size,
+    volumeStdDev,
+    volumeCoefficientOfVariation,
+    uniqueCounterparties: counterpartyStats.size,
+    repeatedCounterpartiesCount: repeatedCounterpartyInteractions.length,
+    repeatedCounterpartyInteractions: repeatedCounterpartyInteractions.slice(0, 15),
     failedTransactions,
     failedRatio,
     windowDays,
+    activeDaysCount: dailyActivityDistribution.length,
     txPerDay,
+    txPerWeek,
     passThroughRatio,
     rapidTurnaroundCount,
     topCounterpartyShare,
-    firstTransactionDate: sorted[0].timestamp,
-    lastTransactionDate: sorted[sorted.length - 1].timestamp,
+    firstTransactionDate,
+    lastTransactionDate,
+    dailyActivityDistribution,
+    hourlyActivityDistribution,
   };
 }
 
 /**
  * Compute an evidence-backed rule-based behavioral risk assessment.
- * Explicitly labeled as rule-based baseline when no calibrated ML model is active.
+ * Explicitly labeled as rule-based baseline — NOT machine learning and NOT a calibrated
+ * probability of criminal or fraudulent activity.
  */
-function calculateBehavioralRiskAssessment(walletAddress, transactions, thresholds = env.RISK_THRESHOLDS) {
+function calculateBehavioralRiskAssessment(
+  walletAddress,
+  transactions,
+  thresholds = env.RISK_THRESHOLDS
+) {
   const features = extractBehavioralFeatures(walletAddress, transactions);
   const indicators = [];
   const breakdown = [];
@@ -144,12 +305,40 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
       ? `${features.firstTransactionDate.slice(0, 10)} to ${features.lastTransactionDate.slice(0, 10)}`
       : 'No observed activity';
 
+  const riskMethodology = {
+    type: 'rule_based_behavioral_baseline',
+    version: 'rule-based-baseline-v1',
+    isCalibratedProbability: false,
+    scoreRange: '0-100',
+    dimensions: [
+      { name: 'Transaction Frequency', maxPoints: 24, description: 'Elevated/high daily transfer burst cadence.' },
+      { name: 'Rapid Pass-Through Flow', maxPoints: 26, description: 'Outgoing transfers within 1h of receipt with near-parity volume.' },
+      { name: 'Transfer Value Distribution', maxPoints: 18, description: 'Large value outliers relative to wallet average.' },
+      { name: 'Counterparty Concentration', maxPoints: 16, description: 'Concentration on a single counterparty or broad high-velocity fan-out.' },
+      { name: 'Execution Reliability', maxPoints: 14, description: 'Elevated reverted/failed transaction ratio.' },
+    ],
+    note: 'Composite 0–100 score is a transparent heuristic indicator summing five behavioral dimensions, not a calibrated probability of fraud or criminal activity.',
+  };
+
+  const dataLimitations = [
+    'Automated risk indicators reflect statistical and behavioral patterns in public on-chain transfers and do not prove wrongdoing.',
+    'ERC-20 token transfer quantities are tracked separately and excluded from native ETH volume calculations.',
+  ];
+  if (features.missingTimestampCount > 0) {
+    dataLimitations.push(
+      `${features.missingTimestampCount} transaction(s) lacked verified block timestamps and were excluded from temporal velocity metrics.`
+    );
+  }
+
   if (features.totalTransactions === 0) {
     const classification = classifyRisk(5, thresholds);
+    dataLimitations.push('0 native transactions were retrieved for the queried window; insufficient data for behavioral risk scoring.');
     return {
       riskScore: 5,
       ...classification,
       features,
+      riskMethodology,
+      dataLimitations,
       suspiciousIndicators: [
         {
           id: 'ind-no-activity',
@@ -176,7 +365,7 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
 
   // 1. Transaction Frequency / Burst Cadence
   let freqStatus = 'normal';
-  if (features.txPerDay >= 15) {
+  if (features.txPerDay >= 15 && features.totalTransactions >= 5) {
     score += 24;
     freqStatus = 'high_attention';
     indicators.push({
@@ -187,7 +376,7 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
       evidence: `${features.txPerDay} tx/day across ${features.totalTransactions} transactions over ${features.windowDays} days.`,
       observedPeriod: periodLabel,
     });
-  } else if (features.txPerDay >= 4) {
+  } else if (features.txPerDay >= 4 && features.totalTransactions >= 4) {
     score += 12;
     freqStatus = 'elevated';
     indicators.push({
@@ -204,7 +393,7 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
   breakdown.push({
     factor: 'Transaction Frequency',
     category: 'Temporal Velocity',
-    observation: `${features.txPerDay} tx/day (${features.totalTransactions} total)`,
+    observation: `${features.txPerDay} tx/day (${features.txPerWeek} tx/week, ${features.totalTransactions} total across ${features.activeDaysCount} active day(s))`,
     status: freqStatus,
     explanation: 'Measures transfer cadence across the observed active time span.',
   });
@@ -229,7 +418,10 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
       evidence: `${features.rapidTurnaroundCount} outgoing transfers within 1h of receipt; outgoing/incoming value ratio ${features.passThroughRatio}.`,
       observedPeriod: periodLabel,
     });
-  } else if (features.rapidTurnaroundCount >= 2 || (features.passThroughRatio >= 0.85 && features.outgoingTransactions >= 3)) {
+  } else if (
+    features.rapidTurnaroundCount >= 2 ||
+    (features.passThroughRatio >= 0.85 && features.outgoingTransactions >= 3)
+  ) {
     score += 13;
     flowStatus = 'elevated';
   } else {
@@ -257,7 +449,7 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
       title: 'Large Transfer Value Outlier',
       severity: 'medium',
       description: 'Single transfer value significantly exceeds the wallet average transaction size.',
-      evidence: `Max transfer ${features.maxTransactionValue} ETH is ${spikeRatio}x the wallet average (${features.averageTransactionValue} ETH).`,
+      evidence: `Max transfer ${features.maxTransactionValue} ${features.assetUnit} is ${spikeRatio}x the wallet average (${features.averageTransactionValue} ${features.assetUnit}, median ${features.medianTransactionValue} ${features.assetUnit}).`,
       observedPeriod: periodLabel,
     });
   } else if (spikeRatio >= 4) {
@@ -269,9 +461,9 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
   breakdown.push({
     factor: 'Transfer Value Distribution',
     category: 'Volume',
-    observation: `Avg ${features.averageTransactionValue} ETH, Max ${features.maxTransactionValue} ETH (${spikeRatio}x)`,
+    observation: `Avg ${features.averageTransactionValue} ${features.assetUnit}, Median ${features.medianTransactionValue} ${features.assetUnit}, Max ${features.maxTransactionValue} ${features.assetUnit} (σ=${features.volumeStdDev})`,
     status: valueStatus,
-    explanation: 'Detects irregular value spikes relative to typical transaction sizes.',
+    explanation: 'Detects irregular value spikes relative to typical transaction sizes and dispersion.',
   });
 
   // 4. Counterparty Concentration & Network Breadth
@@ -284,7 +476,7 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
       title: 'High Counterparty Concentration',
       severity: 'medium',
       description: 'A single counterparty accounts for the majority of observed wallet interactions.',
-      evidence: `Top counterparty represents ${(features.topCounterpartyShare * 100).toFixed(1)}% of ${features.totalTransactions} transactions (${features.uniqueCounterparties} unique).`,
+      evidence: `Top counterparty represents ${(features.topCounterpartyShare * 100).toFixed(1)}% of ${features.totalTransactions} transactions (${features.uniqueCounterparties} unique, ${features.repeatedCounterpartiesCount} repeated).`,
       observedPeriod: periodLabel,
     });
   } else if (features.uniqueCounterparties >= 30 && features.txPerDay >= 5) {
@@ -296,7 +488,7 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
   breakdown.push({
     factor: 'Counterparty Network Structure',
     category: 'Graph Behavior',
-    observation: `${features.uniqueCounterparties} unique counterparties (top share ${(features.topCounterpartyShare * 100).toFixed(0)}%)`,
+    observation: `${features.uniqueCounterparties} unique counterparties, ${features.repeatedCounterpartiesCount} repeated (top share ${(features.topCounterpartyShare * 100).toFixed(0)}%)`,
     status: cpStatus,
     explanation: 'Inspects concentration versus broad fan-out across distinct addresses.',
   });
@@ -344,10 +536,11 @@ function calculateBehavioralRiskAssessment(walletAddress, transactions, threshol
     riskScore: finalScore,
     ...classification,
     features,
+    riskMethodology,
+    dataLimitations,
     suspiciousIndicators: indicators,
     riskBreakdown: breakdown,
-    summaryNote:
-      `Rule-based behavioral baseline evaluated ${features.totalTransactions} observed transactions across ${features.uniqueCounterparties} unique counterparties. Automated scores highlight statistical patterns and are not proof of wrongdoing.`,
+    summaryNote: `Rule-based behavioral baseline evaluated ${features.totalTransactions} observed native transactions across ${features.uniqueCounterparties} unique counterparties. Automated scores highlight statistical patterns and are not proof of wrongdoing.`,
   };
 }
 

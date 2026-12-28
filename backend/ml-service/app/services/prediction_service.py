@@ -1,5 +1,7 @@
+from typing import Any, List
 import numpy as np
 import pandas as pd
+from fastapi import HTTPException
 
 from app.models.model_loader import model_registry
 from app.schemas.prediction_schema import (
@@ -21,12 +23,40 @@ def _classify_score(score: int) -> str:
     return "CRITICAL"
 
 
+def _resolve_positive_class_index(classes: List[Any]) -> int:
+    if not classes:
+        return 0
+    for preferred in (1, "1", "suspicious", "illicit", "high", "high_risk", "fraud"):
+        for idx, cls in enumerate(classes):
+            if cls == preferred or str(cls).lower() == str(preferred).lower():
+                return idx
+    return 1 if len(classes) > 1 else 0
+
+
+def _extract_model_classes(model: Any) -> List[Any]:
+    final_est = model.steps[-1][1] if hasattr(model, "steps") and model.steps else model
+    raw_classes = getattr(model, "classes_", getattr(final_est, "classes_", None))
+    if raw_classes is None:
+        return []
+    return [c.item() if hasattr(c, "item") else c for c in list(raw_classes)]
+
+
 def predict_wallet_behavior(request: PredictRequest) -> PredictResponse:
     """
     Perform wallet-level ML inference ONLY when a compatible Ethereum wallet model
     is loaded. Explicitly refuses to misuse the Elliptic Bitcoin transaction-level
     model on Ethereum wallet behavioral aggregates.
     """
+    blockchain = (request.blockchain or "ethereum").strip().lower()
+    if blockchain == "bitcoin":
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Use POST /predict/elliptic with Elliptic Bitcoin transaction feature vectors "
+                "for Bitcoin transaction classification."
+            ),
+        )
+
     extracted = extract_wallet_feature_vector(
         request.wallet_features, request.graph_edges
     )
@@ -35,6 +65,14 @@ def predict_wallet_behavior(request: PredictRequest) -> PredictResponse:
     meta = model_registry.ethereum_wallet_meta
 
     if model is None:
+        load_err = model_registry.load_errors.get("ethereum_wallet_model")
+        explanations = [
+            "No trained Ethereum wallet-level model artifact (ethereum_wallet_model.joblib) is present in saved_models/.",
+            "Elliptic Bitcoin transaction-level models are intentionally kept isolated and not applied to Ethereum wallet summaries.",
+        ]
+        if load_err:
+            explanations.append(f"Artifact load error: {load_err}")
+
         return PredictResponse(
             ml_status="ML model unavailable",
             model_available=False,
@@ -42,12 +80,11 @@ def predict_wallet_behavior(request: PredictRequest) -> PredictResponse:
             risk_score=None,
             risk_level=None,
             confidence=None,
+            calibrated=False,
             model_version="unavailable",
+            model_scope="ethereum_wallet",
             extracted_features=extracted,
-            explanations=[
-                "No trained Ethereum wallet-level model artifact (ethereum_wallet_model.joblib) is present in saved_models/.",
-                "Elliptic Bitcoin transaction-level models are intentionally kept isolated and not applied to Ethereum wallet summaries.",
-            ],
+            explanations=explanations,
             message=(
                 "ML model unavailable: no trained model compatible with Ethereum wallet behavioral "
                 "features is loaded. Use the backend rule-based baseline until a compatible model is trained."
@@ -56,15 +93,47 @@ def predict_wallet_behavior(request: PredictRequest) -> PredictResponse:
 
     expected_cols = meta.get("feature_columns")
     if expected_cols:
-        input_df = pd.DataFrame([{col: extracted.get(col, 0.0) for col in expected_cols}])
+        missing_cols = [col for col in expected_cols if col not in extracted]
+        input_df = pd.DataFrame(
+            [{col: float(extracted.get(col, 0.0)) for col in expected_cols}],
+            columns=expected_cols,
+        )
     else:
+        missing_cols = []
         input_df = pd.DataFrame([extracted])
 
-    prob = float(model.predict_proba(input_df)[0][1]) if hasattr(model, "predict_proba") else float(model.predict(input_df)[0])
+    try:
+        classes = _extract_model_classes(model)
+        if hasattr(model, "predict_proba"):
+            probs = model.predict_proba(input_df)[0]
+            pos_idx = _resolve_positive_class_index(classes)
+            prob = float(probs[pos_idx if pos_idx < len(probs) else 0])
+        else:
+            raw_pred = model.predict(input_df)[0]
+            prob = float(raw_pred) if isinstance(raw_pred, (int, float, np.number)) else 0.0
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Model inference failed on provided feature schema: {exc}",
+        ) from exc
+
+    prob = float(np.clip(prob, 0.0, 1.0))
     risk_score = int(np.clip(round(prob * 100), 0, 100))
     risk_level = _classify_score(risk_score)
     prediction = "suspicious" if risk_score >= 60 else "normal"
     calibrated = bool(meta.get("calibrated", False))
+
+    explanations = [
+        f"Evaluated using trained wallet model ({meta.get('model_type', type(model).__name__)}).",
+    ]
+    if missing_cols:
+        explanations.append(
+            f"Note: {len(missing_cols)} expected model feature(s) were not provided and defaulted to 0.0: {', '.join(missing_cols[:5])}."
+        )
+    if not calibrated:
+        explanations.append(
+            "Model probability output is uncalibrated; score (0–100) should be interpreted as a relative risk indicator, not a calibrated probability."
+        )
 
     return PredictResponse(
         ml_status="trained_model",
@@ -73,11 +142,11 @@ def predict_wallet_behavior(request: PredictRequest) -> PredictResponse:
         risk_score=risk_score,
         risk_level=risk_level,
         confidence=round(prob, 4) if calibrated else None,
+        calibrated=calibrated,
         model_version=meta.get("model_version", "1.0"),
+        model_scope="ethereum_wallet",
         extracted_features=extracted,
-        explanations=[
-            f"Evaluated using trained wallet model ({meta.get('model_type', 'RandomForestClassifier')})."
-        ],
+        explanations=explanations,
         message="Prediction computed by trained wallet behavioral ML model.",
     )
 
@@ -102,9 +171,27 @@ def predict_elliptic_transaction(request: EllipticTransactionRequest) -> Ellipti
         )
 
     expected_len = int(meta.get("n_features", len(request.features)))
+    if len(request.features) < expected_len:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Expected {expected_len} Elliptic feature values, received {len(request.features)}."
+            ),
+        )
+
     vector = np.array(request.features[:expected_len], dtype=float).reshape(1, -1)
 
-    illicit_prob = float(rf_model.predict_proba(vector)[0][1])
+    try:
+        classes = _extract_model_classes(rf_model)
+        probs = rf_model.predict_proba(vector)[0]
+        pos_idx = _resolve_positive_class_index(classes)
+        illicit_prob = float(probs[pos_idx if pos_idx < len(probs) else 0])
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Elliptic model inference failed: {exc}",
+        ) from exc
+
     pred_label = "illicit" if illicit_prob >= 0.5 else "licit"
 
     anomaly_score = None

@@ -124,6 +124,26 @@ const walletAnalysisSchema = new mongoose.Schema(
       type: [mongoose.Schema.Types.Mixed],
       default: [],
     },
+    riskMethodology: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+    },
+    mlAssessment: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+    },
+    ruleBasedBaseline: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+    },
+    dataCoverage: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+    },
+    dataLimitations: {
+      type: [String],
+      default: [],
+    },
     summaryNote: {
       type: String,
       default: '',
