@@ -488,6 +488,104 @@ async function detectBehavioralAnomaliesWithMl({
   }
 }
 
+async function proxyMlGet(endpointPath, params = {}) {
+  if (!env.ML_SERVICE_ENABLED) {
+    return {
+      ok: false,
+      status: 503,
+      data: {
+        available: false,
+        mlStatus: 'disabled',
+        message: 'ML microservice integration is disabled (ML_SERVICE_ENABLED=false).',
+      },
+    };
+  }
+  try {
+    const response = await axios.get(`${env.ML_SERVICE_URL}${endpointPath}`, {
+      params,
+      timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 8000),
+    });
+    return { ok: true, status: response.status, data: response.data };
+  } catch (err) {
+    const httpStatus = err?.response?.status || 503;
+    const detail = err?.response?.data?.detail || `ML service unreachable (${err.message}).`;
+    return {
+      ok: false,
+      status: httpStatus,
+      data: {
+        available: false,
+        mlStatus: err?.response ? 'error' : 'unreachable',
+        message: detail,
+      },
+    };
+  }
+}
+
+async function getMlEvaluationSummary(version = null) {
+  return proxyMlGet('/ml/evaluation/summary', version ? { version } : {});
+}
+
+async function getMlConfusionMatrix(version = null) {
+  return proxyMlGet('/ml/evaluation/confusion-matrix', version ? { version } : {});
+}
+
+async function getMlModelComparison(version = null) {
+  return proxyMlGet('/ml/evaluation/model-comparison', version ? { version } : {});
+}
+
+async function getMlModelInfo(version = null) {
+  return proxyMlGet('/ml/evaluation/model-info', version ? { version } : {});
+}
+
+async function listMlModels(scope = null) {
+  return proxyMlGet('/ml/models', scope ? { scope } : {});
+}
+
+async function getMlModelDetail(version) {
+  return proxyMlGet(`/ml/models/${encodeURIComponent(version)}`);
+}
+
+async function getMlPipelines() {
+  return proxyMlGet('/ml/pipelines');
+}
+
+async function triggerMlTraining(payload) {
+  if (!env.ML_SERVICE_ENABLED) {
+    return {
+      ok: false,
+      status: 503,
+      data: {
+        accepted: false,
+        mlStatus: 'disabled',
+        message: 'ML microservice integration is disabled (ML_SERVICE_ENABLED=false).',
+      },
+    };
+  }
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (env.ML_ADMIN_API_KEY) {
+      headers['X-ML-Admin-Key'] = env.ML_ADMIN_API_KEY;
+    }
+    const response = await axios.post(`${env.ML_SERVICE_URL}/ml/train`, payload, {
+      timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 10000),
+      headers,
+    });
+    return { ok: true, status: response.status, data: response.data };
+  } catch (err) {
+    const httpStatus = err?.response?.status || 503;
+    const detail = err?.response?.data?.detail || `ML training request failed (${err.message}).`;
+    return {
+      ok: false,
+      status: httpStatus,
+      data: { accepted: false, message: detail },
+    };
+  }
+}
+
+async function getMlTrainingJob(jobId) {
+  return proxyMlGet(`/ml/train/${encodeURIComponent(jobId)}`);
+}
+
 module.exports = {
   predictWalletRisk,
   checkMlServiceHealth,
@@ -495,4 +593,13 @@ module.exports = {
   explainWalletWithMl,
   getGlobalMlImportance,
   detectBehavioralAnomaliesWithMl,
+  getMlEvaluationSummary,
+  getMlConfusionMatrix,
+  getMlModelComparison,
+  getMlModelInfo,
+  listMlModels,
+  getMlModelDetail,
+  getMlPipelines,
+  triggerMlTraining,
+  getMlTrainingJob,
 };

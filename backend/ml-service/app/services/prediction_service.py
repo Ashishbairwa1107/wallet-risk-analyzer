@@ -4,6 +4,11 @@ import pandas as pd
 from fastapi import HTTPException
 
 from app.models.model_loader import model_registry
+from app.schemas.feature_schemas import (
+    PIPELINE_BITCOIN_ELLIPTIC,
+    PIPELINE_ETHEREUM_WALLET,
+    validate_feature_schema_compatibility,
+)
 from app.schemas.prediction_schema import (
     EllipticPredictResponse,
     EllipticTransactionRequest,
@@ -91,6 +96,15 @@ def predict_wallet_behavior(request: PredictRequest) -> PredictResponse:
             ),
         )
 
+    ok, compat_reason = validate_feature_schema_compatibility(
+        meta, expected_pipeline_id=PIPELINE_ETHEREUM_WALLET
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Incompatible Ethereum wallet model loaded: {compat_reason}",
+        )
+
     expected_cols = meta.get("feature_columns")
     if expected_cols:
         missing_cols = [col for col in expected_cols if col not in extracted]
@@ -170,20 +184,37 @@ def predict_elliptic_transaction(request: EllipticTransactionRequest) -> Ellipti
             ),
         )
 
-    expected_len = int(meta.get("n_features", len(request.features)))
+    ok, compat_reason = validate_feature_schema_compatibility(
+        meta, expected_pipeline_id=PIPELINE_BITCOIN_ELLIPTIC
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Incompatible Elliptic model loaded: {compat_reason}",
+        )
+
+    expected_cols = meta.get("feature_columns")
+    expected_len = int(meta.get("n_features", len(expected_cols) if expected_cols else len(request.features)))
     if len(request.features) < expected_len:
         raise HTTPException(
             status_code=422,
             detail=(
-                f"Expected {expected_len} Elliptic feature values, received {len(request.features)}."
+                f"Expected {expected_len} Elliptic feature values for model "
+                f"'{meta.get('model_version', 'unknown')}', received {len(request.features)}."
             ),
         )
 
-    vector = np.array(request.features[:expected_len], dtype=float).reshape(1, -1)
+    if expected_cols and len(expected_cols) == expected_len:
+        model_input: Any = pd.DataFrame(
+            [dict(zip(expected_cols, [float(v) for v in request.features[:expected_len]]))],
+            columns=expected_cols,
+        )
+    else:
+        model_input = np.array(request.features[:expected_len], dtype=float).reshape(1, -1)
 
     try:
         classes = _extract_model_classes(rf_model)
-        probs = rf_model.predict_proba(vector)[0]
+        probs = rf_model.predict_proba(model_input)[0]
         pos_idx = _resolve_positive_class_index(classes)
         illicit_prob = float(probs[pos_idx if pos_idx < len(probs) else 0])
     except Exception as exc:
@@ -197,8 +228,8 @@ def predict_elliptic_transaction(request: EllipticTransactionRequest) -> Ellipti
     anomaly_score = None
     is_anomaly = None
     if iforest_model is not None:
-        anomaly_score = float(round(float(iforest_model.decision_function(vector)[0]), 6))
-        is_anomaly = bool(iforest_model.predict(vector)[0] == -1)
+        anomaly_score = float(round(float(iforest_model.decision_function(model_input)[0]), 6))
+        is_anomaly = bool(iforest_model.predict(model_input)[0] == -1)
 
     return EllipticPredictResponse(
         ml_status="trained_model",

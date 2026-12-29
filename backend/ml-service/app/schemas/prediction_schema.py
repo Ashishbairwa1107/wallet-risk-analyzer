@@ -74,8 +74,8 @@ class EllipticTransactionRequest(BaseModel):
     features: List[float] = Field(
         ...,
         min_length=165,
-        max_length=166,
-        description="Elliptic dataset transaction feature vector (165 feature columns or 166 including time_step).",
+        max_length=167,
+        description="Elliptic dataset transaction feature vector (165 base features, or 167 including causal nx_in_degree/nx_out_degree).",
     )
 
     @field_validator("features")

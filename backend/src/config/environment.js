@@ -26,6 +26,7 @@ const env = {
   ML_SERVICE_URL: (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, ''),
   ML_SERVICE_ENABLED: parseBoolean(process.env.ML_SERVICE_ENABLED, false),
   ML_SERVICE_TIMEOUT_MS: parseInteger(process.env.ML_SERVICE_TIMEOUT_MS, 5000),
+  ML_ADMIN_API_KEY: (process.env.ML_ADMIN_API_KEY || '').trim(),
   SLITHER_ENABLED: parseBoolean(process.env.SLITHER_ENABLED, false),
   CONTRACT_ANALYZER_TIMEOUT_MS: Math.min(
     Math.max(parseInteger(process.env.CONTRACT_ANALYZER_TIMEOUT_MS, 15000), 2000),

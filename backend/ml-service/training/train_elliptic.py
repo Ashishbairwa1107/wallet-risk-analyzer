@@ -1,174 +1,503 @@
 """
-Training & Evaluation Pipeline for the Elliptic Bitcoin Transaction Dataset.
+Training, Validation, Model Comparison & Versioning Pipeline for the
+Elliptic Bitcoin Transaction Dataset (Pipeline A — transaction-level only).
 
-Important Scope Note:
-This pipeline trains a transaction-level illicit vs. licit classifier strictly
-on the Elliptic Bitcoin Transaction Dataset (time steps 1-49). It must NOT be
-applied directly to arbitrary Ethereum wallet behavioral summaries unless feature
-definitions, units, and preprocessing are demonstrably compatible.
+Key Scientific Safeguards:
+1. Strict preprocessing: NaN/inf detection, duplicate checks, unknown labels excluded
+   (never assumed licit), txId/time_step/class/target strictly excluded from X.
+2. Chronological 3-way split:
+   - Train (1-29): fit imputers, scalers, resampling, and classifiers.
+   - Validation (30-34): select best algorithm & imbalance strategy.
+   - Test (35-49): untouched holdout for final reported metrics.
+3. Optional causal graph degree features computed strictly using edges <= max step of each split.
+4. Class imbalance comparison applied strictly to training data only.
+5. Compares 3 principled models:
+   - LogisticRegression (linear baseline, scaled)
+   - RandomForestClassifier (bagging tree ensemble)
+   - HistGradientBoostingClassifier (gradient boosting tree ensemble)
+6. Saves versioned artifacts and complete metadata to saved_models/versions/<version>/
+   and updates saved_models/registry.json without overwriting previous versions.
+
+Scope Notice:
+This model MUST NOT be applied to live Ethereum/EVM wallet behavioral summaries.
 
 Usage:
     python training/train_elliptic.py --data-dir /path/to/elliptic_bitcoin_dataset
 """
 
+from __future__ import annotations
+
 import argparse
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Dict, Any
+import sys
+from typing import Any, Dict, List, Optional, Tuple
 
-import joblib
-import networkx as nx
+# Support direct execution via `python training/train_elliptic.py`
+_SERVICE_ROOT = Path(__file__).resolve().parents[1]
+if str(_SERVICE_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SERVICE_ROOT))
+
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import IsolationForest, RandomForestClassifier
-from sklearn.metrics import (
-    average_precision_score,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
+from sklearn.ensemble import HistGradientBoostingClassifier, IsolationForest, RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+
+from app.models.registry_store import SAVED_MODELS_DIR, VersionedModelRegistryStore
+from app.schemas.feature_schemas import (
+    ELLIPTIC_SCHEMA_VERSION,
+    PIPELINE_BITCOIN_ELLIPTIC,
+    PREPROCESSING_VERSION,
 )
+from app.services.ml_limitations import MODEL_LIMITATIONS
+from training.evaluation import compute_classification_metrics, extract_positive_class_scores
+from training.imbalance import inspect_class_balance, resample_training_data
+from training.preprocessing import (
+    add_causal_graph_features,
+    assert_no_forbidden_columns,
+    build_preprocessing_config_record,
+    build_preprocessing_steps,
+    load_and_inspect_elliptic_dataset,
+)
+from training.splitting import create_chronological_split
 
 
-def load_elliptic_dataset(data_dir: Path) -> pd.DataFrame:
-    features_path = data_dir / "elliptic_txs_features.csv"
-    classes_path = data_dir / "elliptic_txs_classes.csv"
-    edgelist_path = data_dir / "elliptic_txs_edgelist.csv"
+def _build_candidate_specs(random_seed: int) -> List[Dict[str, Any]]:
+    """Return the 3 disciplined model candidates (baseline linear + 2 tree ensembles)."""
+    return [
+        {
+            "key": "logistic_regression",
+            "name": "Logistic Regression (Baseline)",
+            "algorithm": "LogisticRegression",
+            "requires_scaling": True,
+            "supports_class_weight": True,
+            "default_imbalance": "class_weight",
+            "build": lambda use_class_weight: LogisticRegression(
+                C=1.0,
+                max_iter=1000,
+                solver="lbfgs",
+                class_weight="balanced" if use_class_weight else None,
+                random_state=random_seed,
+            ),
+            "hyperparameters": {"C": 1.0, "max_iter": 1000, "solver": "lbfgs"},
+        },
+        {
+            "key": "random_forest",
+            "name": "Random Forest Classifier",
+            "algorithm": "RandomForestClassifier",
+            "requires_scaling": False,
+            "supports_class_weight": True,
+            "default_imbalance": "class_weight",
+            "build": lambda use_class_weight: RandomForestClassifier(
+                n_estimators=200,
+                max_depth=None,
+                min_samples_leaf=2,
+                class_weight="balanced" if use_class_weight else None,
+                random_state=random_seed,
+                n_jobs=-1,
+            ),
+            "hyperparameters": {"n_estimators": 200, "max_depth": None, "min_samples_leaf": 2},
+        },
+        {
+            "key": "hist_gradient_boosting",
+            "name": "HistGradientBoosting Classifier",
+            "algorithm": "HistGradientBoostingClassifier",
+            "requires_scaling": False,
+            "supports_class_weight": True,
+            "default_imbalance": "class_weight",
+            "build": lambda use_class_weight: HistGradientBoostingClassifier(
+                max_iter=200,
+                learning_rate=0.05,
+                max_leaf_nodes=31,
+                min_samples_leaf=20,
+                class_weight="balanced" if use_class_weight else None,
+                random_state=random_seed,
+            ),
+            "hyperparameters": {
+                "max_iter": 200,
+                "learning_rate": 0.05,
+                "max_leaf_nodes": 31,
+                "min_samples_leaf": 20,
+            },
+        },
+    ]
 
-    if not features_path.exists() or not classes_path.exists():
-        raise FileNotFoundError(
-            f"Expected elliptic_txs_features.csv and elliptic_txs_classes.csv inside {data_dir}"
-        )
 
-    # elliptic_txs_features.csv has no header: col 0 = txId, col 1 = time_step, cols 2..166 = features
-    raw_features = pd.read_csv(features_path, header=None)
-    feature_cols = ["txId", "time_step"] + [f"feat_{i}" for i in range(1, raw_features.shape[1] - 1)]
-    raw_features.columns = feature_cols
+def _fit_candidate_with_imbalance(
+    spec: Dict[str, Any],
+    X_train_df: pd.DataFrame,
+    y_train: np.ndarray,
+    X_val_df: pd.DataFrame,
+    y_val: np.ndarray,
+    imbalance_strategy: str,
+    random_seed: int,
+) -> Tuple[Pipeline, Dict[str, Any], Dict[str, Any], Dict[str, Any]]:
+    """
+    Fit preprocessing strictly on X_train_df, apply imbalance handling STRICTLY to the
+    transformed training arrays, fit the classifier, and return fitted Pipeline + metrics.
 
-    classes_df = pd.read_csv(classes_path)
-    classes_df["class"] = classes_df["class"].astype(str)
+    Note: The returned Pipeline wraps (imputer, [scaler], fitted_estimator) so inference
+    runs identically on raw unseen rows without needing resampling.
+    """
+    prep_steps = build_preprocessing_steps(requires_scaling=spec["requires_scaling"])
+    prep_pipeline = Pipeline(steps=prep_steps)
+    X_train_t = prep_pipeline.fit_transform(X_train_df)
+    X_val_t = prep_pipeline.transform(X_val_df)
 
-    merged = raw_features.merge(classes_df, on="txId", how="inner")
+    use_cw = imbalance_strategy == "class_weight" and spec["supports_class_weight"]
+    X_fit, y_fit, imbalance_report = resample_training_data(
+        X_train_t,
+        y_train,
+        strategy=imbalance_strategy,
+        random_state=random_seed,
+    )
 
-    # Optional NetworkX graph structural features if edgelist is provided
-    if edgelist_path.exists():
-        edges_df = pd.read_csv(edgelist_path)
-        graph = nx.from_pandas_edgelist(
-            edges_df, source="txId1", target="txId2", create_using=nx.DiGraph
-        )
-        in_deg = dict(graph.in_degree())
-        out_deg = dict(graph.out_degree())
-        merged["nx_in_degree"] = merged["txId"].map(in_deg).fillna(0).astype(float)
-        merged["nx_out_degree"] = merged["txId"].map(out_deg).fillna(0).astype(float)
+    estimator = spec["build"](use_cw)
+    estimator.fit(X_fit, y_fit)
 
-    # Keep only labeled rows: "1" = illicit (positive class 1), "2" = licit (negative class 0)
-    labeled = merged[merged["class"].isin(["1", "2"])].copy()
-    labeled["target"] = (labeled["class"] == "1").astype(int)
-    return labeled
+    full_pipeline = Pipeline(steps=[*prep_pipeline.steps, ("model", estimator)])
+
+    # Training metrics (computed on ORIGINAL non-resampled train split for fair comparison!)
+    train_scores = extract_positive_class_scores(full_pipeline, X_train_df)
+    train_preds = (train_scores >= 0.5).astype(int)
+    train_metrics = compute_classification_metrics(
+        y_train, train_preds, train_scores, split_name="train", include_curves=False
+    )
+
+    # Validation metrics (untouched validation split)
+    val_scores = extract_positive_class_scores(estimator, X_val_t)
+    val_preds = (val_scores >= 0.5).astype(int)
+    val_metrics = compute_classification_metrics(
+        y_val, val_preds, val_scores, split_name="validation", include_curves=False
+    )
+
+    return full_pipeline, train_metrics, val_metrics, imbalance_report
 
 
-def train_and_evaluate(data_dir: Path, output_dir: Path) -> Dict[str, Any]:
-    df = load_elliptic_dataset(data_dir)
+def _selection_key(val_metrics: Dict[str, Any]) -> Tuple[float, float]:
+    pr_auc = val_metrics.get("pr_auc")
+    f1 = val_metrics.get("f1_score") or 0.0
+    return (float(pr_auc) if pr_auc is not None else -1.0, float(f1))
 
-    # Temporal split: time steps 1-34 for training, 35-49 for evaluation (prevents temporal leakage)
-    train_df = df[df["time_step"] <= 34].copy()
-    test_df = df[df["time_step"] > 34].copy()
 
-    if train_df.empty or test_df.empty:
-        raise ValueError("Temporal split produced an empty train or test set.")
+def train_and_evaluate(
+    data_dir: Path,
+    output_dir: Path = SAVED_MODELS_DIR,
+    include_causal_graph_features: bool = False,
+    imbalance_strategies: Optional[List[str]] = None,
+    random_seed: int = 42,
+    model_version: Optional[str] = None,
+    train_end_step: int = 29,
+    val_end_step: int = 34,
+) -> Dict[str, Any]:
+    """
+    Execute the complete leak-free Elliptic training, validation, comparison,
+    final holdout evaluation, and versioned persistence workflow.
+    """
+    data_dir = Path(data_dir)
+    output_dir = Path(output_dir)
 
-    drop_cols = ["txId", "class", "target"]
-    feature_columns = [c for c in df.columns if c not in drop_cols]
+    if imbalance_strategies is None:
+        # Compare unweighted vs class_weight vs SMOTE on validation set
+        imbalance_strategies = ["none", "class_weight", "smote"]
 
-    X_train = train_df[feature_columns].to_numpy(dtype=float)
+    loaded = load_and_inspect_elliptic_dataset(
+        data_dir=data_dir,
+        include_causal_graph_features=include_causal_graph_features,
+    )
+    labeled_df = loaded["labeled_df"]
+    unknown_df = loaded["unknown_df"]
+    edges_df = loaded["edges_df"]
+    tx_time_steps = loaded["all_tx_time_steps"]
+    feature_columns = loaded["feature_columns"]
+    inspection_report = loaded["inspection_report"]
+    dataset_checksum = loaded["dataset_checksum"]
+
+    # Hard guardrail against leaking txId, time_step, class, or target
+    assert_no_forbidden_columns(feature_columns)
+
+    # Strict 3-way chronological split (train / val / test)
+    train_df, val_df, test_df, split_report = create_chronological_split(
+        labeled_df=labeled_df,
+        unknown_df=unknown_df,
+        train_end_step=train_end_step,
+        val_end_step=val_end_step,
+        random_seed=random_seed,
+    )
+
+    # Optional causal graph features computed WITHOUT future time-step edges
+    if edges_df is not None:
+        train_max_step = int(train_df["time_step"].max()) if "time_step" in train_df.columns else 10**9
+        val_max_step = int(val_df["time_step"].max()) if "time_step" in val_df.columns else 10**9
+        test_max_step = int(test_df["time_step"].max()) if "time_step" in test_df.columns else 10**9
+        train_df = add_causal_graph_features(train_df, edges_df, tx_time_steps, train_max_step)
+        val_df = add_causal_graph_features(val_df, edges_df, tx_time_steps, val_max_step)
+        test_df = add_causal_graph_features(test_df, edges_df, tx_time_steps, test_max_step)
+
+    X_train_df = train_df[feature_columns].astype(float)
     y_train = train_df["target"].to_numpy(dtype=int)
-    X_test = test_df[feature_columns].to_numpy(dtype=float)
+    X_val_df = val_df[feature_columns].astype(float)
+    y_val = val_df["target"].to_numpy(dtype=int)
+    X_test_df = test_df[feature_columns].astype(float)
     y_test = test_df["target"].to_numpy(dtype=int)
 
-    rf_model = RandomForestClassifier(
-        n_estimators=200,
-        max_depth=None,
-        class_weight="balanced",
-        random_state=42,
-        n_jobs=-1,
-    )
-    rf_model.fit(X_train, y_train)
+    class_balance_before = inspect_class_balance(y_train)
 
-    y_pred = rf_model.predict(X_test)
-    y_prob = rf_model.predict_proba(X_test)[:, 1]
+    candidate_specs = _build_candidate_specs(random_seed=random_seed)
+    comparison_results: List[Dict[str, Any]] = []
+    imbalance_comparison: List[Dict[str, Any]] = []
 
-    precision = float(precision_score(y_test, y_pred, zero_division=0))
-    recall = float(recall_score(y_test, y_pred, zero_division=0))
-    f1 = float(f1_score(y_test, y_pred, zero_division=0))
-    pr_auc = float(average_precision_score(y_test, y_prob))
-    cm = confusion_matrix(y_test, y_pred).tolist()
+    best_entry: Optional[Dict[str, Any]] = None
+    best_pipeline: Optional[Pipeline] = None
 
-    # Optional unsupervised anomaly detector trained on training distribution
+    # 1. Train & compare each algorithm across the imbalance strategies using VALIDATION ONLY
+    for spec in candidate_specs:
+        best_for_model: Optional[Tuple[Pipeline, Dict[str, Any], Dict[str, Any], Dict[str, Any]]] = None
+        best_for_model_strategy: str = "none"
+
+        for strategy in imbalance_strategies:
+            pipeline, tr_m, va_m, imb_rep = _fit_candidate_with_imbalance(
+                spec=spec,
+                X_train_df=X_train_df,
+                y_train=y_train,
+                X_val_df=X_val_df,
+                y_val=y_val,
+                imbalance_strategy=strategy,
+                random_seed=random_seed,
+            )
+
+            imbalance_comparison.append(
+                {
+                    "model_key": spec["key"],
+                    "model_name": spec["name"],
+                    "algorithm": spec["algorithm"],
+                    "imbalance_strategy": strategy,
+                    "resampling_performed": imb_rep.get("resampling_performed", False),
+                    "train_samples_after": imb_rep["after"]["total"],
+                    "train_illicit_after": imb_rep["after"]["illicit_count"],
+                    "validation_precision": va_m["precision"],
+                    "validation_recall": va_m["recall"],
+                    "validation_f1_score": va_m["f1_score"],
+                    "validation_pr_auc": va_m["pr_auc"],
+                    "validation_roc_auc": va_m["roc_auc"],
+                    "validation_accuracy": va_m["accuracy"],
+                }
+            )
+
+            if best_for_model is None or _selection_key(va_m) > _selection_key(best_for_model[2]):
+                best_for_model = (pipeline, tr_m, va_m, imb_rep)
+                best_for_model_strategy = strategy
+
+        assert best_for_model is not None
+        chosen_pipe, tr_m, va_m, imb_rep = best_for_model
+
+        # Record final held-out test metrics for comparison transparency (model already selected via val)
+        te_scores = extract_positive_class_scores(chosen_pipe, X_test_df)
+        te_preds = (te_scores >= 0.5).astype(int)
+        te_m = compute_classification_metrics(
+            y_test, te_preds, te_scores, split_name="test", include_curves=True
+        )
+
+        entry = {
+            "model_key": spec["key"],
+            "model_name": spec["name"],
+            "algorithm": spec["algorithm"],
+            "requires_scaling": spec["requires_scaling"],
+            "imbalance_strategy": best_for_model_strategy,
+            "imbalance_details": imb_rep,
+            "hyperparameters": {
+                **spec["hyperparameters"],
+                "class_weight": "balanced" if best_for_model_strategy == "class_weight" else None,
+                "random_state": random_seed,
+            },
+            "train_metrics": tr_m,
+            "validation_metrics": va_m,
+            "test_metrics": te_m,
+            "selected": False,
+        }
+        comparison_results.append(entry)
+
+        # Select winning model strictly by VALIDATION PR-AUC (tie-break F1)
+        if best_entry is None or _selection_key(va_m) > _selection_key(best_entry["validation_metrics"]):
+            best_entry = entry
+            best_pipeline = chosen_pipe
+
+    assert best_entry is not None and best_pipeline is not None
+    best_entry["selected"] = True
+
+    # 2. Train optional unsupervised IsolationForest strictly on training split (imputed)
+    if_prep = Pipeline(steps=build_preprocessing_steps(requires_scaling=False))
+    X_train_if = if_prep.fit_transform(X_train_df)
     illicit_rate = float(np.clip(y_train.mean(), 0.01, 0.25))
-    iforest_model = IsolationForest(
+    iforest_estimator = IsolationForest(
         n_estimators=150,
         contamination=illicit_rate,
-        random_state=42,
+        random_state=random_seed,
         n_jobs=-1,
     )
-    iforest_model.fit(X_train)
+    iforest_estimator.fit(X_train_if)
+    iforest_pipeline = Pipeline(steps=[*if_prep.steps, ("model", iforest_estimator)])
 
-    metrics = {
-        "precision": round(precision, 4),
-        "recall": round(recall, 4),
-        "f1_score": round(f1, 4),
-        "pr_auc": round(pr_auc, 4),
-        "confusion_matrix": cm,
-        "train_samples": int(len(train_df)),
-        "test_samples": int(len(test_df)),
-        "test_illicit_count": int(y_test.sum()),
-        "test_licit_count": int((1 - y_test).sum()),
-    }
+    # 3. Build compact comparison payload (strip heavy curves from non-selected rows)
+    compact_comparison = []
+    for item in comparison_results:
+        compact_item = {
+            k: v for k, v in item.items() if k not in {"train_metrics", "validation_metrics", "test_metrics"}
+        }
+        compact_item["train_metrics"] = {
+            k: v for k, v in item["train_metrics"].items() if k not in {"pr_curve", "roc_curve"}
+        }
+        compact_item["validation_metrics"] = {
+            k: v for k, v in item["validation_metrics"].items() if k not in {"pr_curve", "roc_curve"}
+        }
+        compact_item["test_metrics"] = {
+            k: v for k, v in item["test_metrics"].items() if k not in {"pr_curve", "roc_curve"}
+        }
+        compact_comparison.append(compact_item)
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    joblib.dump(rf_model, output_dir / "elliptic_rf_model.joblib")
-    joblib.dump(iforest_model, output_dir / "elliptic_iforest_model.joblib")
-
-    metadata = {
-        "model_version": "elliptic-rf-1.0",
-        "model_type": "RandomForestClassifier + IsolationForest",
-        "feature_schema_version": "elliptic-features-v1",
-        "training_date": datetime.now(timezone.utc).isoformat(),
-        "dataset": "Elliptic Bitcoin Transaction Dataset",
-        "scope": "Transaction-level illicit classification (Bitcoin); not compatible with arbitrary Ethereum wallet aggregates.",
-        "n_features": len(feature_columns),
-        "feature_columns": feature_columns,
-        "evaluation_metrics": metrics,
-    }
-    (output_dir / "elliptic_metadata.json").write_text(
-        json.dumps(metadata, indent=2), encoding="utf-8"
+    # 4. Prepare reproducible preprocessing config + versioned metadata
+    preprocessing_config = build_preprocessing_config_record(
+        inspection_report=inspection_report,
+        feature_columns=feature_columns,
+        split_report=split_report,
     )
 
-    return metrics
+    store = VersionedModelRegistryStore(models_dir=output_dir)
+    chosen_version = model_version or store.generate_unique_version(
+        f"elliptic-{best_entry['model_key']}"
+    )
+
+    selected_test_metrics = dict(best_entry["test_metrics"])
+    # Include backward-compatible summary keys for existing /api/health consumers
+    selected_test_metrics["train_samples"] = split_report["train_samples"]
+    selected_test_metrics["validation_samples"] = split_report["validation_samples"]
+    selected_test_metrics["test_samples"] = split_report["test_samples"]
+    selected_test_metrics["test_illicit_count"] = selected_test_metrics["illicit_count"]
+    selected_test_metrics["test_licit_count"] = selected_test_metrics["licit_count"]
+
+    metadata: Dict[str, Any] = {
+        "model_version": chosen_version,
+        "scope": "elliptic",
+        "pipeline_id": PIPELINE_BITCOIN_ELLIPTIC,
+        "pipeline_name": "Pipeline A — Bitcoin Dataset-Based ML Evaluation",
+        "model_name": best_entry["model_name"],
+        "model_type": best_entry["algorithm"],
+        "algorithm": best_entry["algorithm"],
+        "selection_criterion": "validation_pr_auc_then_f1",
+        "dataset": "Elliptic Bitcoin Transaction Dataset",
+        "dataset_checksum_sha256": dataset_checksum,
+        "training_date": datetime.now(timezone.utc).isoformat(),
+        "feature_schema_version": ELLIPTIC_SCHEMA_VERSION,
+        "preprocessing_version": PREPROCESSING_VERSION,
+        "n_features": len(feature_columns),
+        "feature_columns": feature_columns,
+        "hyperparameters": best_entry["hyperparameters"],
+        "imbalance_strategy": best_entry["imbalance_strategy"],
+        "imbalance_rationale": (
+            f"Inspected training class distribution (majority:minority = "
+            f"{class_balance_before.get('majority_to_minority_ratio')}:1). Compared "
+            f"{', '.join(imbalance_strategies)} strictly on the training split and selected "
+            f"'{best_entry['imbalance_strategy']}' based on validation PR-AUC without ever "
+            f"resampling validation or test data."
+        ),
+        "imbalance_comparison": imbalance_comparison,
+        "class_balance_train_before": class_balance_before,
+        "class_balance_train_after": best_entry["imbalance_details"]["after"],
+        "split_info": split_report,
+        "dataset_inspection": inspection_report,
+        "evaluation_metrics": selected_test_metrics,
+        "validation_metrics": best_entry["validation_metrics"],
+        "training_metrics": best_entry["train_metrics"],
+        "model_comparison": compact_comparison,
+        "calibrated": False,
+        "calibration_note": (
+            "Raw classifier probabilities are NOT calibrated; interpret scores as relative "
+            "ranking indicators rather than true real-world fraud probabilities."
+        ),
+        "training_configuration": {
+            "random_seed": random_seed,
+            "include_causal_graph_features": include_causal_graph_features,
+            "imbalance_strategies_evaluated": imbalance_strategies,
+            "train_end_step": train_end_step,
+            "val_end_step": val_end_step,
+        },
+        "scope_note": (
+            "Transaction-level illicit classification on the Elliptic Bitcoin Dataset ONLY. "
+            "Strictly isolated and never applied to live Ethereum/EVM wallets."
+        ),
+        "limitations": MODEL_LIMITATIONS,
+    }
+
+    stored_meta = store.save_versioned_model(
+        scope="elliptic",
+        model=best_pipeline,
+        metadata=metadata,
+        preprocessing_config=preprocessing_config,
+        iforest_model=iforest_pipeline,
+        set_active=True,
+    )
+
+    return stored_meta
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Train Random Forest & Isolation Forest on Elliptic Bitcoin Dataset."
+        description="Train, compare, evaluate, and version models on the Elliptic Bitcoin Dataset."
     )
     parser.add_argument(
         "--data-dir",
         type=Path,
         required=True,
-        help="Directory containing elliptic_txs_features.csv, elliptic_txs_classes.csv, and elliptic_txs_edgelist.csv",
+        help="Directory containing elliptic_txs_features.csv, elliptic_txs_classes.csv, and optional elliptic_txs_edgelist.csv",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "saved_models",
-        help="Directory to write saved Joblib models and evaluation metrics.",
+        default=SAVED_MODELS_DIR,
+        help="Directory to write versioned model artifacts and registry.json.",
     )
+    parser.add_argument(
+        "--causal-graph-features",
+        action="store_true",
+        help="Compute directed in/out degree causally from elliptic_txs_edgelist.csv without future edges.",
+    )
+    parser.add_argument(
+        "--imbalance-strategies",
+        nargs="+",
+        default=["none", "class_weight", "smote"],
+        choices=["none", "class_weight", "random_oversample", "random_undersample", "smote"],
+        help="Training-only imbalance strategies to compare on the validation split.",
+    )
+    parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility.")
+    parser.add_argument("--version", type=str, default=None, help="Optional explicit model version ID.")
     args = parser.parse_args()
 
-    metrics = train_and_evaluate(args.data_dir, args.output_dir)
-    print("Elliptic Model Training & Evaluation Complete:")
-    print(json.dumps(metrics, indent=2))
+    meta = train_and_evaluate(
+        data_dir=args.data_dir,
+        output_dir=args.output_dir,
+        include_causal_graph_features=args.causal_graph_features,
+        imbalance_strategies=args.imbalance_strategies,
+        random_seed=args.seed,
+        model_version=args.version,
+    )
+    summary = {
+        "model_version": meta["model_version"],
+        "selected_model": meta["model_name"],
+        "imbalance_strategy": meta["imbalance_strategy"],
+        "dataset_checksum_sha256": meta["dataset_checksum_sha256"],
+        "validation_metrics": {
+            k: meta["validation_metrics"][k]
+            for k in ("accuracy", "precision", "recall", "f1_score", "pr_auc", "roc_auc")
+        },
+        "held_out_test_metrics": {
+            k: meta["evaluation_metrics"][k]
+            for k in ("accuracy", "precision", "recall", "f1_score", "pr_auc", "roc_auc", "confusion_matrix")
+        },
+    }
+    print("Elliptic Training, Comparison & Versioned Evaluation Complete:")
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":
