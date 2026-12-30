@@ -3,7 +3,8 @@ const WalletIntelligenceProfile = require('../models/WalletIntelligenceProfile')
 const WalletAnalysis = require('../models/WalletAnalysis');
 const Transaction = require('../models/Transaction');
 const { AppError } = require('../middleware/errorMiddleware');
-const { isValidWalletAddress } = require('../utils/validators');
+const { isValidWalletAddress, isValidObjectId } = require('../utils/validators');
+const { getNativeSymbol } = require('../utils/walletIdentity');
 const { fetchWalletTransactionsDetailed } = require('./blockchainService');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -152,7 +153,7 @@ function parseDateRange(dateRange) {
 /**
  * Normalize and deduplicate transaction records without mixing native and ERC-20 transfers.
  */
-function normalizeProfileTransactions(rawNative = [], rawTokens = [], walletLower) {
+function normalizeProfileTransactions(rawNative = [], rawTokens = [], walletLower, blockchain = 'ethereum') {
   const nativeMap = new Map();
   let duplicateNativeSkipped = 0;
 
@@ -163,6 +164,7 @@ function normalizeProfileTransactions(rawNative = [], rawTokens = [], walletLowe
     const hash = String(tx.hash || tx.transactionHash || '').toLowerCase().trim();
     const from = String(tx.from || tx.fromAddress || '').toLowerCase().trim();
     const to = String(tx.to || tx.toAddress || '').toLowerCase().trim();
+    const network = String(tx.network || blockchain || 'ethereum').toLowerCase().trim();
     const direction =
       tx.direction === 'incoming' || tx.direction === 'outgoing'
         ? tx.direction
@@ -175,18 +177,21 @@ function normalizeProfileTransactions(rawNative = [], rawTokens = [], walletLowe
     const timestampMissing = Boolean(tx.timestampMissing) || Number.isNaN(parsedMs);
     const validIso = timestampMissing ? null : new Date(parsedMs).toISOString();
 
-    const dedupKey = hash || `${from}:${to}:${validIso || 'no-ts'}:${tx.valueEth ?? tx.value ?? 0}`;
+    const dedupKey = hash
+      ? `${network}:${hash}`
+      : `${network}:${from}:${to}:${validIso || 'no-ts'}:${tx.valueEth ?? tx.value ?? 0}`;
     if (nativeMap.has(dedupKey)) {
       duplicateNativeSkipped += 1;
       continue;
     }
 
     const numericVal = Number(typeof tx.valueEth === 'number' ? tx.valueEth : tx.value ?? 0);
-    const valueEth = Number.isNaN(numericVal) ? 0 : Math.max(0, Number(numericVal.toFixed(8)));
+    const valueEth = !Number.isFinite(numericVal) ? 0 : Math.max(0, Number(numericVal.toFixed(8)));
     const status = tx.status === 'failed' ? 'failed' : 'confirmed';
 
     nativeMap.set(dedupKey, {
       hash: hash || dedupKey,
+      network,
       from,
       to,
       direction,
@@ -206,12 +211,14 @@ function normalizeProfileTransactions(rawNative = [], rawTokens = [], walletLowe
 
   for (const tr of rawTokens) {
     if (!tr || typeof tr !== 'object') continue;
-    const hash = String(tr.hash || '').toLowerCase().trim();
-    const from = String(tr.from || '').toLowerCase().trim();
-    const to = String(tr.to || '').toLowerCase().trim();
+    const hash = String(tr.hash || tr.transactionHash || '').toLowerCase().trim();
+    const from = String(tr.from || tr.fromAddress || '').toLowerCase().trim();
+    const to = String(tr.to || tr.toAddress || '').toLowerCase().trim();
+    const network = String(tr.network || blockchain || 'ethereum').toLowerCase().trim();
     const tokenAddress = String(tr.tokenAddress || '').toLowerCase().trim();
-    const tokenValue = Number(tr.tokenValue ?? 0) || 0;
-    const dedupKey = `${hash}:${tokenAddress}:${from}:${to}:${tokenValue}`;
+    const rawTokenVal = Number(tr.tokenValue ?? tr.value ?? 0);
+    const tokenValue = Number.isFinite(rawTokenVal) ? Math.max(0, rawTokenVal) : 0;
+    const dedupKey = `${network}:${hash}:${tokenAddress}:${from}:${to}:${tokenValue}`;
     if (tokenMap.has(dedupKey)) {
       duplicateTokenSkipped += 1;
       continue;
@@ -228,10 +235,11 @@ function normalizeProfileTransactions(rawNative = [], rawTokens = [], walletLowe
 
     tokenMap.set(dedupKey, {
       hash,
+      network,
       from,
       to,
       direction,
-      tokenSymbol: (tr.tokenSymbol || 'ERC20').trim(),
+      tokenSymbol: (tr.tokenSymbol || tr.asset || 'ERC20').trim(),
       tokenAddress,
       tokenValue: Number(tokenValue.toFixed(8)),
       timestamp: timestampMissing ? null : new Date(parsedMs).toISOString(),
@@ -248,15 +256,15 @@ function normalizeProfileTransactions(rawNative = [], rawTokens = [], walletLowe
   };
 }
 
-function buildValueDistribution(confirmedTxs) {
+function buildValueDistribution(confirmedTxs, unit = 'ETH') {
   const buckets = [
-    { range: '0 ETH', min: 0, max: 0, inclusiveZero: true, count: 0, volumeEth: 0 },
-    { range: '>0 – 0.01 ETH', min: 0, max: 0.01, count: 0, volumeEth: 0 },
-    { range: '0.01 – 0.1 ETH', min: 0.01, max: 0.1, count: 0, volumeEth: 0 },
-    { range: '0.1 – 1 ETH', min: 0.1, max: 1, count: 0, volumeEth: 0 },
-    { range: '1 – 10 ETH', min: 1, max: 10, count: 0, volumeEth: 0 },
-    { range: '10 – 100 ETH', min: 10, max: 100, count: 0, volumeEth: 0 },
-    { range: '> 100 ETH', min: 100, max: Number.POSITIVE_INFINITY, count: 0, volumeEth: 0 },
+    { range: `0 ${unit}`, min: 0, max: 0, inclusiveZero: true, count: 0, volumeEth: 0 },
+    { range: `>0 – 0.01 ${unit}`, min: 0, max: 0.01, count: 0, volumeEth: 0 },
+    { range: `0.01 – 0.1 ${unit}`, min: 0.01, max: 0.1, count: 0, volumeEth: 0 },
+    { range: `0.1 – 1 ${unit}`, min: 0.1, max: 1, count: 0, volumeEth: 0 },
+    { range: `1 – 10 ${unit}`, min: 1, max: 10, count: 0, volumeEth: 0 },
+    { range: `10 – 100 ${unit}`, min: 10, max: 100, count: 0, volumeEth: 0 },
+    { range: `> 100 ${unit}`, min: 100, max: Number.POSITIVE_INFINITY, count: 0, volumeEth: 0 },
   ];
 
   for (const tx of confirmedTxs) {
@@ -806,7 +814,12 @@ function buildWalletIntelligenceProfile({
   const unit = CHAIN_SYMBOLS[blockchain] || 'ETH';
   const parsedRange = parseDateRange(dateRange);
 
-  const normalized = normalizeProfileTransactions(nativeTransactions, erc20Transfers, walletLower);
+  const normalized = normalizeProfileTransactions(
+    nativeTransactions,
+    erc20Transfers,
+    walletLower,
+    blockchain
+  );
 
   // Apply date range filter if requested (records missing timestamps are excluded from ranged windows)
   const inRangeNative =
@@ -1098,7 +1111,7 @@ function buildWalletIntelligenceProfile({
     unit,
   });
 
-  const valueDistribution = buildValueDistribution(confirmedNative);
+  const valueDistribution = buildValueDistribution(confirmedNative, unit);
 
   const chartData = {
     activityOverTime: timeSeries.activityOverTime,
@@ -1271,15 +1284,70 @@ function buildWalletIntelligenceProfile({
   };
 }
 
+function buildRiskSummaryFromAnalysis(analysisDoc) {
+  if (!analysisDoc) return null;
+  return {
+    analysisId: analysisDoc._id ? analysisDoc._id.toString() : null,
+    riskScore: analysisDoc.riskScore ?? null,
+    riskCategory: analysisDoc.riskCategory || null,
+    riskLevel: analysisDoc.riskLevel || null,
+    modelVersion: analysisDoc.modelVersion || null,
+    mlStatus: analysisDoc.mlStatus || null,
+    totalObservedTransactions: analysisDoc.totalTransactions ?? null,
+    analysisTimestamp:
+      analysisDoc.analysisDate instanceof Date
+        ? analysisDoc.analysisDate.toISOString()
+        : analysisDoc.analysisDate || null,
+    source: 'wallet_analysis',
+  };
+}
+
+function buildProfileContentHash({
+  walletAddress,
+  blockchain,
+  parsedRange,
+  dormancyDays,
+  analysisId,
+  nativeTransactions,
+  erc20Transfers,
+}) {
+  const txKeys = (nativeTransactions || [])
+    .map((tx) => `${tx.hash || tx.transactionHash || ''}:${tx.valueEth ?? tx.value ?? 0}:${tx.status || ''}`)
+    .sort();
+  const tokenKeys = (erc20Transfers || [])
+    .map((tr) => `${tr.hash || tr.transactionHash || ''}:${tr.tokenAddress || ''}:${tr.tokenValue ?? tr.value ?? 0}`)
+    .sort();
+  return crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        walletAddress,
+        blockchain,
+        preset: parsedRange.preset,
+        startDate: parsedRange.startDate,
+        endDate: parsedRange.endDate,
+        dormancyDays,
+        analysisId: analysisId ? String(analysisId) : null,
+        txKeys,
+        tokenKeys,
+      })
+    )
+    .digest('hex');
+}
+
 function formatProfileDocument(doc) {
   const m = doc.profileMetrics || {};
   return {
     success: true,
     profileId: doc._id ? doc._id.toString() : doc.profileId,
+    analysisId: doc.analysisId ? doc.analysisId.toString() : null,
+    riskSummary: doc.riskSummary || null,
+    version: doc.version || 1,
+    isLatest: doc.isLatest !== false,
     walletAddress: doc.walletAddress,
     shortAddress: shortenAddress(doc.walletAddress),
     blockchain: doc.blockchain,
-    unit: m.unit || CHAIN_SYMBOLS[doc.blockchain] || 'ETH',
+    unit: m.unit || getNativeSymbol(doc.blockchain),
     dataSource: 'backend',
     totalTransactions: m.totalTransactions ?? 0,
     failedTransactions: m.failedTransactions ?? 0,
@@ -1322,6 +1390,7 @@ async function generateAndPersistIntelligenceProfile({
   blockchain = 'ethereum',
   dateRange = null,
   analysisId = null,
+  useStoredAnalysis = false,
   dormancyDays = DEFAULT_DORMANCY_DAYS,
   userId = null,
 }) {
@@ -1334,32 +1403,53 @@ async function generateAndPersistIntelligenceProfile({
   const parsedRange = parseDateRange(dateRange);
 
   let fetched;
-  // If analysisId is explicitly provided and belongs to user with stored transactions, we can still
-  // fetch live unless caller specifically requests stored transactions, OR reuse existing transactions
-  // only when live fetch isn't forced. By default always reuse blockchainService for live up-to-date data;
-  // fallback to stored analysis transactions if analysisId is passed and caller asks for cached source.
-  if (analysisId && userId) {
-    const existingAnalysis = await WalletAnalysis.findById(analysisId).lean();
-    if (
-      existingAnalysis &&
-      existingAnalysis.userId.toString() === userId.toString() &&
-      existingAnalysis.walletAddress === normalizedAddress &&
-      existingAnalysis.blockchain === blockchain
-    ) {
-      const storedTxs = await Transaction.find({ analysisId: existingAnalysis._id })
-        .sort({ timestamp: -1 })
-        .lean();
-      if (storedTxs.length > 0 && dateRange?.source === 'stored_analysis') {
-        fetched = {
-          provider: existingAnalysis.featureSummary?.provider || 'stored_analysis',
-          transactions: storedTxs,
-          truncated: Boolean(existingAnalysis.featureSummary?.truncated),
-          tokenTransfers: [],
-          tokenStatus: 'unavailable',
-          tokenTruncated: false,
-        };
+  let linkedAnalysis = null;
+
+  if (analysisId) {
+    if (!isValidObjectId(analysisId)) {
+      throw new AppError('Invalid analysisId format.', 400);
+    }
+    if (userId) {
+      const existingAnalysis = await WalletAnalysis.findById(analysisId).lean();
+      if (!existingAnalysis) {
+        throw new AppError('Referenced wallet analysis not found.', 404);
+      }
+      if (existingAnalysis.userId.toString() !== userId.toString()) {
+        throw new AppError('You do not have permission to access this wallet analysis.', 403);
+      }
+      if (
+        existingAnalysis.walletAddress === normalizedAddress &&
+        existingAnalysis.blockchain === blockchain
+      ) {
+        linkedAnalysis = existingAnalysis;
+        const storedTxs = await Transaction.find({ analysisId: existingAnalysis._id })
+          .sort({ timestamp: -1 })
+          .lean();
+        const shouldUseStored =
+          useStoredAnalysis || dateRange?.source === 'stored_analysis';
+        if (storedTxs.length > 0 && shouldUseStored) {
+          const nativeDocs = storedTxs.filter((tx) => tx.assetType !== 'erc20');
+          const erc20Docs = storedTxs.filter((tx) => tx.assetType === 'erc20');
+          fetched = {
+            provider: existingAnalysis.featureSummary?.provider || 'stored_analysis',
+            transactions: nativeDocs,
+            truncated: Boolean(existingAnalysis.featureSummary?.truncated),
+            tokenTransfers: erc20Docs,
+            tokenStatus: erc20Docs.length > 0 ? 'available' : 'unavailable',
+            tokenTruncated: false,
+          };
+        }
       }
     }
+  } else if (userId) {
+    // Automatically link the latest matching WalletAnalysis for canonical wallet identity
+    linkedAnalysis = await WalletAnalysis.findOne({
+      userId,
+      walletAddress: normalizedAddress,
+      blockchain,
+    })
+      .sort({ analysisDate: -1 })
+      .lean();
   }
 
   if (!fetched) {
@@ -1381,11 +1471,68 @@ async function generateAndPersistIntelligenceProfile({
     dormancyDays,
   });
 
+  const riskSummary = buildRiskSummaryFromAnalysis(linkedAnalysis);
+  const linkedAnalysisId = linkedAnalysis ? linkedAnalysis._id : null;
+
   if (userId) {
+    const contentHash = buildProfileContentHash({
+      walletAddress: profile.walletAddress,
+      blockchain: profile.blockchain,
+      parsedRange,
+      dormancyDays,
+      analysisId: linkedAnalysisId,
+      nativeTransactions: fetched.transactions,
+      erc20Transfers: fetched.tokenTransfers,
+    });
+
+    const existingIdentical = await WalletIntelligenceProfile.findOne({
+      userId,
+      walletAddress: profile.walletAddress,
+      blockchain: profile.blockchain,
+      'dateRange.preset': parsedRange.preset,
+      'dateRange.startDate': parsedRange.startDate,
+      'dateRange.endDate': parsedRange.endDate,
+      contentHash,
+    })
+      .sort({ generatedAt: -1 })
+      .lean();
+
+    if (existingIdentical) {
+      return {
+        ...formatProfileDocument(existingIdentical),
+        duplicatePrevented: true,
+      };
+    }
+
+    const latestExisting = await WalletIntelligenceProfile.findOne({
+      userId,
+      walletAddress: profile.walletAddress,
+      blockchain: profile.blockchain,
+    })
+      .sort({ version: -1, generatedAt: -1 })
+      .select('version')
+      .lean();
+    const nextVersion = (latestExisting?.version || 0) + 1;
+
+    await WalletIntelligenceProfile.updateMany(
+      {
+        userId,
+        walletAddress: profile.walletAddress,
+        blockchain: profile.blockchain,
+        isLatest: true,
+      },
+      { $set: { isLatest: false } }
+    );
+
     const saved = await WalletIntelligenceProfile.create({
       userId,
       walletAddress: profile.walletAddress,
       blockchain: profile.blockchain,
+      analysisId: linkedAnalysisId,
+      riskSummary,
+      contentHash,
+      version: nextVersion,
+      isLatest: true,
       dateRange: {
         preset: parsedRange.preset,
         startDate: parsedRange.startDate,
@@ -1424,6 +1571,11 @@ async function generateAndPersistIntelligenceProfile({
     return {
       success: true,
       profileId: saved._id.toString(),
+      analysisId: linkedAnalysisId ? linkedAnalysisId.toString() : null,
+      riskSummary,
+      version: nextVersion,
+      isLatest: true,
+      duplicatePrevented: false,
       dataSource: 'backend',
       dateRange: {
         preset: parsedRange.preset,
@@ -1437,6 +1589,10 @@ async function generateAndPersistIntelligenceProfile({
   return {
     success: true,
     profileId: `ephem-prof-${crypto.randomBytes(6).toString('hex')}`,
+    analysisId: null,
+    riskSummary: null,
+    version: 1,
+    isLatest: true,
     dataSource: 'backend',
     dateRange: {
       preset: parsedRange.preset,

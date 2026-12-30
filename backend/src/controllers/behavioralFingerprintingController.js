@@ -9,7 +9,7 @@ async function generateFingerprint(req, res, next) {
     const result = await service.generateFingerprint({
       userId: req.user._id,
       walletAddress,
-      blockchain: body.blockchain || query.blockchain || query.chain || 'ethereum',
+      blockchain: body.blockchain || body.chain || query.blockchain || query.chain || 'ethereum',
       period: body.period || query.period || '30d',
       startDate: body.startDate || query.startDate || null,
       endDate: body.endDate || query.endDate || null,

@@ -557,7 +557,20 @@ export interface WalletIntelligenceProfileRequest {
   blockchain: BlockchainNetworkId;
   dateRange?: ProfileDateRangeFilter;
   analysisId?: string;
+  useStoredAnalysis?: boolean;
   dormancyDays?: number;
+}
+
+export interface ProfileRiskSummary {
+  analysisId: string | null;
+  riskScore: number | null;
+  riskCategory: string | null;
+  riskLevel: string | null;
+  modelVersion: string | null;
+  mlStatus: string | null;
+  totalObservedTransactions: number | null;
+  analysisTimestamp: string | null;
+  source: string;
 }
 
 export interface ProfileActivityDuration {
@@ -748,6 +761,11 @@ export interface ProfileDataCoverage {
 
 export interface WalletIntelligenceProfileResult {
   profileId: string;
+  analysisId?: string | null;
+  riskSummary?: ProfileRiskSummary | null;
+  version?: number;
+  isLatest?: boolean;
+  duplicatePrevented?: boolean;
   walletAddress: string;
   shortAddress: string;
   blockchain: BlockchainNetworkId;

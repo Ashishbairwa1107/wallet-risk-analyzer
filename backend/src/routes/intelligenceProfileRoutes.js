@@ -1,6 +1,6 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { body } = require('express-validator');
+const { body, query } = require('express-validator');
 const env = require('../config/environment');
 const intelligenceProfileController = require('../controllers/intelligenceProfileController');
 const { optionalAuth, protect } = require('../middleware/authMiddleware');
@@ -68,6 +68,15 @@ router.post(
       .optional({ nullable: true })
       .isInt({ min: 7, max: 3650 })
       .withMessage('dormancyDays must be an integer between 7 and 3650.'),
+    body('analysisId')
+      .optional({ nullable: true })
+      .isString()
+      .trim()
+      .withMessage('analysisId must be a string.'),
+    body('useStoredAnalysis')
+      .optional({ nullable: true })
+      .isBoolean()
+      .withMessage('useStoredAnalysis must be a boolean.'),
     validateRequest,
   ],
   intelligenceProfileController.generateProfile
@@ -76,6 +85,25 @@ router.post(
 router.get(
   '/intelligence-profile/history',
   protect,
+  [
+    query('limit').optional().isInt({ min: 1, max: 100 }).withMessage('limit must be between 1 and 100.'),
+    query('walletAddress').optional().isString().trim(),
+    query('blockchain')
+      .optional()
+      .isString()
+      .trim()
+      .toLowerCase()
+      .isIn(SUPPORTED_CHAINS)
+      .withMessage(`blockchain must be one of: ${SUPPORTED_CHAINS.join(', ')}`),
+    query('chain')
+      .optional()
+      .isString()
+      .trim()
+      .toLowerCase()
+      .isIn(SUPPORTED_CHAINS)
+      .withMessage(`chain must be one of: ${SUPPORTED_CHAINS.join(', ')}`),
+    validateRequest,
+  ],
   intelligenceProfileController.listProfiles
 );
 

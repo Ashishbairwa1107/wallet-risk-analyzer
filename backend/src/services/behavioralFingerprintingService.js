@@ -344,8 +344,8 @@ function normalizeTxRecord(raw, walletLower, nativeSymbol, source = 'stored_anal
     : null;
   const asset =
     assetType === 'erc20'
-      ? String(raw.tokenSymbol || 'ERC20').trim().toUpperCase()
-      : String(raw.tokenSymbol || nativeSymbol).trim().toUpperCase();
+      ? String(raw.asset || raw.tokenSymbol || 'ERC20').trim().toUpperCase()
+      : String(raw.asset || raw.tokenSymbol || nativeSymbol).trim().toUpperCase();
 
   // Do NOT convert missing/invalid values to 0
   let numericValue = null;
@@ -435,7 +435,13 @@ async function loadWalletTransactions({
       { $sort: { timestamp: -1, _id: -1 } },
       {
         $group: {
-          _id: '$transactionHash',
+          _id: {
+            transactionHash: '$transactionHash',
+            assetType: '$assetType',
+            asset: '$asset',
+            fromAddress: '$fromAddress',
+            toAddress: '$toAddress',
+          },
           doc: { $first: '$$ROOT' },
           occurrenceCount: { $sum: 1 },
         },
@@ -2054,11 +2060,13 @@ async function runComparisonAndDetection({
 
 function buildContentHash(transactions, options) {
   const sig = transactions
-    .map((t) => `${t.dedupeKey}|${t.timestampMs ?? 'NA'}|${t.value ?? 'NA'}|${t.direction}`)
+    .map((t) => `${t.dedupeKey}|${t.timestampMs ?? 'NA'}|${t.value ?? 'NA'}|${t.direction}|${t.asset || ''}`)
     .join(';');
   return crypto
     .createHash('sha256')
-    .update(`${sig}::${options.timezone}::${options.period}::${options.baselineStartDate || ''}::${options.baselineEndDate || ''}`)
+    .update(
+      `${sig}::${options.timezone}::${options.period}::${options.startDate || ''}::${options.endDate || ''}::${options.baselineStartDate || ''}::${options.baselineEndDate || ''}::${options.asset || ''}`
+    )
     .digest('hex');
 }
 
@@ -2108,6 +2116,14 @@ function evaluateDataCoverage(transactions, loaded) {
   } else if (total > 0) {
     status = 'limited';
     message = `Only ${total} observed transaction(s) available (minimum ${MIN_TX_FOR_FINGERPRINT} recommended for a stable behavioral baseline).`;
+  }
+
+  if (loaded.sourceSummary?.liveStatus === 'unavailable' || loaded.sourceSummary?.liveStatus === 'rate_limited') {
+    const refreshNote =
+      loaded.sourceSummary.liveStatus === 'rate_limited'
+        ? 'Live refresh was rate-limited; using stored transaction records.'
+        : 'Live blockchain refresh was unavailable; using stored transaction records.';
+    message = `${message} ${refreshNote}`.trim();
   }
 
   return {
@@ -2179,8 +2195,11 @@ async function generateFingerprint({
   const contentHash = buildContentHash(loaded.transactions, {
     timezone: safeTz,
     period,
+    startDate,
+    endDate,
     baselineStartDate,
     baselineEndDate,
+    asset: selectedAsset,
   });
 
   const existingLatest = await WalletBehavioralFingerprint.findOne({
@@ -2386,12 +2405,19 @@ async function getFingerprint({ userId, walletAddress, blockchain = 'ethereum', 
     };
   }
 
-  const deviations = await BehavioralDeviation.find({
+  const rawDeviations = await BehavioralDeviation.find({
     userId,
     fingerprintId: doc._id,
   })
-    .sort({ severity: -1, detectedAt: -1 })
+    .sort({ detectedAt: -1 })
     .lean();
+
+  const SEVERITY_RANK = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
+  const deviations = rawDeviations.sort((a, b) => {
+    const diff = (SEVERITY_RANK[b.severity] ?? -1) - (SEVERITY_RANK[a.severity] ?? -1);
+    if (diff !== 0) return diff;
+    return new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime();
+  });
 
   return {
     found: true,

@@ -4,6 +4,7 @@ const WalletAnalysis = require('../models/WalletAnalysis');
 const Transaction = require('../models/Transaction');
 const { AppError } = require('../middleware/errorMiddleware');
 const { isValidWalletAddress } = require('../utils/validators');
+const { getNativeSymbol } = require('../utils/walletIdentity');
 const {
   calculateBehavioralRiskAssessment,
   classifyRisk,
@@ -384,7 +385,7 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
         fromAddress: tx.fromAddress || tx.from,
         toAddress: tx.toAddress || tx.to,
         value: tx.value !== undefined ? tx.value : tx.valueEth,
-        asset: tx.asset || tx.tokenSymbol || 'ETH',
+        asset: tx.asset || tx.tokenSymbol || getNativeSymbol(chain),
         assetType: tx.assetType || 'native',
         gasUsed: tx.gasUsed ?? null,
         timestamp: new Date(tx.timestamp),
@@ -395,8 +396,16 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
         counterpartyLabel: tx.counterpartyLabel,
         flaggedCounterparty: Boolean(tx.flaggedCounterparty),
       }));
-      await Transaction.insertMany(txDocs, { ordered: false }).catch(() => {
-        // Ignore duplicate hash edge cases within same batch
+      await Transaction.insertMany(txDocs, { ordered: false }).catch((insertErr) => {
+        // Ignore duplicate hash edge cases within same batch; log unexpected DB errors
+        const isOnlyDuplicates =
+          insertErr?.code === 11000 ||
+          (Array.isArray(insertErr?.writeErrors) &&
+            insertErr.writeErrors.length > 0 &&
+            insertErr.writeErrors.every((we) => we.code === 11000));
+        if (!isOnlyDuplicates && env.NODE_ENV !== 'test') {
+          console.error('[Transaction Persistence Error]:', insertErr.message);
+        }
       });
     }
 
@@ -421,7 +430,7 @@ async function analyzeAndPersistWallet({ walletAddress, chain = 'ethereum', user
         fromAddress: tx.fromAddress || tx.from,
         toAddress: tx.toAddress || tx.to,
         value: tx.value !== undefined ? tx.value : tx.valueEth,
-        asset: tx.asset || tx.tokenSymbol || 'ETH',
+        asset: tx.asset || tx.tokenSymbol || getNativeSymbol(chain),
         assetType: tx.assetType || 'native',
         gasUsed: tx.gasUsed ?? null,
         direction: tx.direction || tx.transactionDirection,

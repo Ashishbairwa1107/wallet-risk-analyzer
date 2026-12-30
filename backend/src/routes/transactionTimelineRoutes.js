@@ -102,6 +102,13 @@ router.get(
       .toLowerCase()
       .isIn(SUPPORTED_CHAINS)
       .withMessage(`blockchain must be one of: ${SUPPORTED_CHAINS.join(', ')}`),
+    query('chain')
+      .optional()
+      .isString()
+      .trim()
+      .toLowerCase()
+      .isIn(SUPPORTED_CHAINS)
+      .withMessage(`chain must be one of: ${SUPPORTED_CHAINS.join(', ')}`),
     validateRequest,
   ],
   transactionTimelineController.getTransactionDetail

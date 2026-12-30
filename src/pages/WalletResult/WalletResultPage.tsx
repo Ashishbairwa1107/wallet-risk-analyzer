@@ -12,6 +12,7 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  Fingerprint,
   GitBranch,
   Info,
   Layers,
@@ -283,11 +284,19 @@ export function WalletResultPage() {
             </Link>
 
             <Link
-              to={`/intelligence-profile?address=${encodeURIComponent(result.walletAddress)}&chain=${result.chain}&autorun=1`}
+              to={`/intelligence-profile?address=${encodeURIComponent(result.walletAddress)}&chain=${result.chain}&analysisId=${encodeURIComponent(result.analysisId)}&autorun=1`}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#14B8A6]/40 bg-[#14B8A6]/10 px-3 py-2 text-xs font-semibold text-[#0F766E] transition hover:bg-[#14B8A6]/20 dark:text-[#14B8A6]"
             >
               <UserCheck className="h-3.5 w-3.5" />
               Intelligence Profile
+            </Link>
+
+            <Link
+              to={`/wallet-behavioral-fingerprinting?address=${encodeURIComponent(result.walletAddress)}&chain=${result.chain}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-700 transition hover:bg-cyan-500/20 dark:text-cyan-300"
+            >
+              <Fingerprint className="h-3.5 w-3.5" />
+              Behavioral Fingerprint
             </Link>
 
             <Link

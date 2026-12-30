@@ -36,6 +36,13 @@ router.post(
       .toLowerCase()
       .isIn(SUPPORTED_CHAINS)
       .withMessage(`chain must be one of: ${SUPPORTED_CHAINS.join(', ')}`),
+    body('blockchain')
+      .optional()
+      .isString()
+      .trim()
+      .toLowerCase()
+      .isIn(SUPPORTED_CHAINS)
+      .withMessage(`blockchain must be one of: ${SUPPORTED_CHAINS.join(', ')}`),
     validateRequest,
   ],
   walletController.analyzeWallet

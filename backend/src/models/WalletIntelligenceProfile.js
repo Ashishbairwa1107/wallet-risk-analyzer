@@ -23,6 +23,31 @@ const walletIntelligenceProfileSchema = new mongoose.Schema(
       default: 'ethereum',
       index: true,
     },
+    analysisId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'WalletAnalysis',
+      default: null,
+      index: true,
+    },
+    riskSummary: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    contentHash: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    version: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
+    isLatest: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
     dateRange: {
       preset: { type: String, default: 'all' },
       startDate: { type: String, default: null },

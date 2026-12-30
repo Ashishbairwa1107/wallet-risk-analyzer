@@ -502,14 +502,16 @@ export async function getIntelligenceProfileHistory(
   options: ServiceOptions = {}
 ): Promise<WalletIntelligenceProfileHistoryItem[]> {
   if (!options.useDemoMode && isApiConfigured()) {
-    const hasAuthToken =
-      typeof window !== 'undefined' && Boolean(localStorage.getItem('wra_auth_token'));
-    if (!hasAuthToken) return [];
-    const { data } = await apiClient.get<{ items: WalletIntelligenceProfileHistoryItem[] }>(
-      '/api/wallet/intelligence-profile/history',
-      { params }
-    );
-    return (data.items || []).map((item) => ({ ...item, dataSource: 'backend' }));
+    try {
+      const { data } = await apiClient.get<{ items: WalletIntelligenceProfileHistoryItem[] }>(
+        '/api/wallet/intelligence-profile/history',
+        { params }
+      );
+      return (data.items || []).map((item) => ({ ...item, dataSource: 'backend' }));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return [];
+      throw err;
+    }
   }
 
   const saved = Object.values(loadLocalSavedProfiles());

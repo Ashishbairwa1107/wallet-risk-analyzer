@@ -90,14 +90,21 @@ export function TransactionTimelinePage() {
 
   const debounceRef = useRef<number | null>(null);
 
-  // Sync URL address param changes
+  // Sync URL address/chain param changes
   useEffect(() => {
-    if (paramAddress && paramAddress !== activeWallet) {
-      setWalletInput(paramAddress);
-      setActiveWallet(paramAddress);
+    const qAddr = searchParams.get('address');
+    const qChain = searchParams.get('chain') as BlockchainNetworkId | null;
+    const targetAddr = paramAddress || qAddr;
+    if (targetAddr && targetAddr !== activeWallet) {
+      setWalletInput(targetAddr);
+      setActiveWallet(targetAddr);
       setPage(1);
     }
-  }, [paramAddress, activeWallet]);
+    if (qChain && qChain !== chain) {
+      setChain(qChain);
+      setPage(1);
+    }
+  }, [paramAddress, searchParams, activeWallet, chain]);
 
   // Load user's real analyzed wallet history for quick selection
   useEffect(() => {

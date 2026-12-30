@@ -430,7 +430,11 @@ function normalizeStoredTxToRaw(doc, walletLower, blockchain) {
         ? 'incoming'
         : 'outgoing';
   const tsDate = doc.timestamp instanceof Date ? doc.timestamp : new Date(doc.timestamp);
-  const validTs = !Number.isNaN(tsDate.getTime());
+  const validTs = !doc.timestampMissing && !Number.isNaN(tsDate.getTime());
+  const assetType = doc.assetType === 'erc20' ? 'erc20' : 'native';
+  const tokenSymbol = (doc.asset || (assetType === 'erc20' ? 'ERC20' : symbol)).toUpperCase();
+  const parsedVal = Number(doc.value);
+  const hasValidVal = doc.value !== null && doc.value !== undefined && doc.value !== '' && Number.isFinite(parsedVal);
 
   return {
     hash: (doc.transactionHash || '').toLowerCase(),
@@ -439,12 +443,14 @@ function normalizeStoredTxToRaw(doc, walletLower, blockchain) {
     timestampMissing: !validTs,
     from,
     to,
-    valueEth: Number.isFinite(Number(doc.value)) ? Number(doc.value) : 0,
-    tokenSymbol: symbol,
+    valueEth: assetType === 'native' ? (hasValidVal ? parsedVal : null) : null,
+    tokenValue: assetType === 'erc20' ? (hasValidVal ? parsedVal : null) : null,
+    tokenSymbol,
+    asset: tokenSymbol,
     direction,
     blockNumber: Number(doc.blockNumber) > 0 ? Number(doc.blockNumber) : null,
     status: doc.status === 'failed' ? 'failed' : doc.status === 'confirmed' ? 'confirmed' : 'unavailable',
-    assetType: 'native',
+    assetType,
     counterpartyLabel: doc.counterpartyLabel || null,
     flaggedCounterparty: Boolean(doc.flaggedCounterparty),
     analysisId: doc.analysisId ? doc.analysisId.toString() : null,

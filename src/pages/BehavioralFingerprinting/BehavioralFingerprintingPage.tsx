@@ -298,7 +298,7 @@ export function BehavioralFingerprintingPage() {
     if (activeWallet && fingerprint) {
       runComparison();
     }
-  }, [activeWallet, fingerprint?._id, period, timezone, selectedAsset]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeWallet, fingerprint?._id, period, timezone, selectedAsset, customStart, customEnd, baselineStart, baselineEnd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load paginated counterparties
   const loadCounterparties = useCallback(async () => {
@@ -1017,7 +1017,7 @@ export function BehavioralFingerprintingPage() {
                   iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
                 },
                 {
-                  label: `Most Active Hours (${timezone})`,
+                  label: `Most Active Hours (${fingerprint.timingMetrics?.timezone || timezone})`,
                   value:
                     fingerprint.timingMetrics?.mostActiveHours?.length
                       ? fingerprint.timingMetrics.mostActiveHours.slice(0, 2).map((h) => h.label).join(', ')
@@ -1057,11 +1057,13 @@ export function BehavioralFingerprintingPage() {
                 },
                 {
                   label: 'Detected Behavioral Changes',
-                  value: String(deviations.length),
+                  value: String(
+                    fingerprint.deviationSummary?.totalDeviations ?? deviations.length
+                  ),
                   sub:
                     fingerprint.deviationSummary?.status === 'insufficient_data'
                       ? 'Insufficient data'
-                      : `${deviations.filter((d) => d.severity === 'high' || d.severity === 'critical').length} high/critical`,
+                      : `${fingerprint.deviationSummary?.highOrCritical ?? deviations.filter((d) => d.severity === 'high' || d.severity === 'critical').length} high/critical`,
                   icon: AlertTriangle,
                   accent: 'border-l-orange-500 bg-orange-50/40 dark:bg-[#131E34]',
                   iconBg: 'bg-orange-500/15 text-orange-600 dark:text-orange-300',

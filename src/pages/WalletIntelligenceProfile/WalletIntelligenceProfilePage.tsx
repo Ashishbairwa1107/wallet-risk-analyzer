@@ -11,6 +11,7 @@ import {
   BookmarkPlus,
   Brain,
   Calendar,
+  CalendarClock,
   Clock,
   Coins,
   Download,
@@ -163,7 +164,8 @@ export function WalletIntelligenceProfilePage() {
     async (
       targetAddr: string,
       targetChain: BlockchainNetworkId,
-      presetOverride?: ProfileDateRangePreset
+      presetOverride?: ProfileDateRangePreset,
+      analysisIdOverride?: string | null
     ) => {
       const check = validateWalletAddress(targetAddr, targetChain);
       if (!check.valid) {
@@ -186,6 +188,7 @@ export function WalletIntelligenceProfilePage() {
           {
             walletAddress: targetAddr.trim(),
             blockchain: targetChain,
+            ...(analysisIdOverride ? { analysisId: analysisIdOverride } : {}),
             dateRange: {
               preset: activePreset,
               startDate: activePreset === 'custom' && customStart ? customStart : null,
@@ -248,12 +251,13 @@ export function WalletIntelligenceProfilePage() {
 
     const qAddr = searchParams.get('address');
     const qChain = (searchParams.get('chain') as BlockchainNetworkId) || settings.defaultChain;
+    const qAnalysisId = searchParams.get('analysisId');
     const autorun = searchParams.get('autorun');
     if (qAddr) {
       setAddress(qAddr);
       setChain(qChain);
       if (autorun === '1') {
-        void runProfileGeneration(qAddr, qChain, 'all');
+        void runProfileGeneration(qAddr, qChain, 'all', qAnalysisId);
       }
     }
     return undefined;
@@ -279,11 +283,11 @@ export function WalletIntelligenceProfilePage() {
     const targetChain = profile?.blockchain || chain;
     setAddress(cpAddress);
     setChain(targetChain);
-    setSearchParams({ address: cpAddress, chain: targetChain, autorun: '1' });
     if (profileId) {
       navigate(`/intelligence-profile?address=${encodeURIComponent(cpAddress)}&chain=${targetChain}&autorun=1`);
     } else {
-      void runProfileGeneration(cpAddress, targetChain, 'all');
+      // Setting searchParams triggers the useEffect once (avoiding duplicate POST requests).
+      setSearchParams({ address: cpAddress, chain: targetChain, autorun: '1' });
     }
   };
 
@@ -632,6 +636,24 @@ export function WalletIntelligenceProfilePage() {
                     <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-600 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-300">
                       {profile.shortAddress}
                     </span>
+                    {typeof profile.version === 'number' && (
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:border-[#263449] dark:bg-[#111827] dark:text-slate-300">
+                        v{profile.version}
+                      </span>
+                    )}
+                    {profile.riskSummary?.riskScore !== null &&
+                      profile.riskSummary?.riskScore !== undefined && (
+                        <Link
+                          to={
+                            profile.riskSummary.analysisId
+                              ? `/results/${profile.riskSummary.analysisId}`
+                              : `/analyze?address=${encodeURIComponent(profile.walletAddress)}&chain=${profile.blockchain}&autorun=1`
+                          }
+                          className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                        >
+                          Risk Score: {profile.riskSummary.riskScore}/100 ({profile.riskSummary.riskCategory || 'Assessed'})
+                        </Link>
+                      )}
                     <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
                       Generated {formatDateTime(profile.generatedAt)}
                     </span>
@@ -667,6 +689,13 @@ export function WalletIntelligenceProfilePage() {
                   >
                     <SearchCheck className="h-3.5 w-3.5" />
                     Run Risk Analysis
+                  </Link>
+                  <Link
+                    to={`/transaction-timeline?address=${encodeURIComponent(profile.walletAddress)}&chain=${profile.blockchain}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-500/20 dark:text-amber-300"
+                  >
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Behavioral Timeline
                   </Link>
                   <Link
                     to={`/fund-flow?source=${encodeURIComponent(profile.walletAddress)}&chain=${profile.blockchain}&autorun=1`}
