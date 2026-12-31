@@ -423,6 +423,103 @@ async function notifyRelationshipAlerts({ userId, analysis }) {
   });
 }
 
+async function notifyCenterReportGenerated({
+  userId,
+  reportDoc,
+  reportTitle,
+  reportType,
+  walletAddress = null,
+  blockchain = null,
+  caseId = null,
+}) {
+  if (!userId || !reportDoc || !reportDoc._id) return null;
+  const prefs = await getUserNotificationPreferences(userId);
+  if (!prefs.reportGenerated) return null;
+
+  const idStr = reportDoc.reportId || reportDoc._id.toString();
+  const typeLabel = String(reportType || 'investigation').replace(/_/g, ' ');
+  return createNotificationSafe({
+    userId,
+    type: 'report_generated',
+    title: 'Report Generated Successfully',
+    message: `Your ${typeLabel} report "${reportTitle || idStr}" is ready.`,
+    walletAddress: walletAddress ? String(walletAddress).toLowerCase() : undefined,
+    blockchain: blockchain || undefined,
+    caseId: caseId || undefined,
+    reportId: reportDoc._id,
+    dedupKey: `${userId.toString()}:report_generated:${idStr}`,
+    metadata: {
+      reportId: idStr,
+      reportObjectId: reportDoc._id.toString(),
+      reportType: reportType || 'investigation',
+      reportTitle: reportTitle || idStr,
+      caseId: caseId || undefined,
+      walletAddress: walletAddress ? String(walletAddress).toLowerCase() : undefined,
+      blockchain: blockchain || undefined,
+      generatedAt: new Date().toISOString(),
+      link: caseId ? `/investigations/${encodeURIComponent(caseId)}` : '/report-center',
+    },
+  });
+}
+
+async function notifyContractReportGenerated({ userId, contractAnalysis }) {
+  if (!userId || !contractAnalysis || !contractAnalysis._id) return null;
+  const prefs = await getUserNotificationPreferences(userId);
+  if (!prefs.reportGenerated) return null;
+
+  const idStr = contractAnalysis._id.toString();
+  const addr = contractAnalysis.normalizedAddress || contractAnalysis.contractAddress;
+  const shortAddr = shortenAddress(addr);
+  return createNotificationSafe({
+    userId,
+    type: 'contract_report_generated',
+    title: 'Smart Contract Report Generated',
+    message: `Your PDF security report for contract ${shortAddr} is ready.`,
+    contractAddress: addr,
+    contractAnalysisId: contractAnalysis._id,
+    blockchain: contractAnalysis.blockchain,
+    dedupKey: `${userId.toString()}:contract_report_generated:${idStr}:${Date.now().toString().slice(0, -4)}`,
+    metadata: {
+      contractAddress: addr,
+      contractAnalysisId: idStr,
+      blockchain: contractAnalysis.blockchain,
+      generatedAt: new Date().toISOString(),
+      link: `/contracts/${idStr}`,
+    },
+  });
+}
+
+async function notifyInvestigationUpdated({
+  userId,
+  caseDoc,
+  actionTitle = 'Investigation Case Updated',
+  actionMessage = '',
+  eventKey = '',
+}) {
+  if (!userId || !caseDoc || !caseDoc._id) return null;
+  const prefs = await getUserNotificationPreferences(userId);
+  if (!prefs.analysisCompleted) return null;
+
+  const caseCode = caseDoc.caseId || caseDoc._id.toString();
+  const dedupSuffix = eventKey || `${caseDoc.updatedAt ? new Date(caseDoc.updatedAt).getTime() : Date.now()}`;
+  return createNotificationSafe({
+    userId,
+    type: 'investigation_updated',
+    title: actionTitle,
+    message: actionMessage || `Investigation case ${caseCode} ("${caseDoc.title}") was updated.`,
+    caseId: caseCode,
+    investigationCaseId: caseDoc._id,
+    dedupKey: `${userId.toString()}:investigation_updated:${caseCode}:${dedupSuffix}`,
+    metadata: {
+      caseId: caseCode,
+      investigationCaseId: caseDoc._id.toString(),
+      title: caseDoc.title,
+      status: caseDoc.status,
+      link: `/investigations/${encodeURIComponent(caseCode)}`,
+    },
+  });
+}
+
 module.exports = {
   normalizePreferences,
   getUserNotificationPreferences,
@@ -430,6 +527,9 @@ module.exports = {
   notifyHighRiskDetected,
   handleAnalysisNotifications,
   notifyReportGenerated,
+  notifyCenterReportGenerated,
+  notifyContractReportGenerated,
+  notifyInvestigationUpdated,
   handleContractAnalysisNotifications,
   notifyXaiExplanationGenerated,
   notifyRelationshipAlerts,

@@ -3,6 +3,7 @@ const { body } = require('express-validator');
 const contractController = require('../controllers/contractController');
 const { protect, optionalAuth } = require('../middleware/authMiddleware');
 const { validateRequest } = require('../middleware/validationMiddleware');
+const { analysisLimiter } = require('../middleware/rateLimitMiddleware');
 const { SUPPORTED_CHAINS, SUPPORTED_ANALYSIS_TYPES } = require('../utils/contractValidation');
 
 const router = express.Router();
@@ -10,6 +11,7 @@ const router = express.Router();
 router.post(
   '/analyze',
   optionalAuth,
+  analysisLimiter,
   [
     body('contractAddress')
       .optional()
@@ -63,7 +65,37 @@ router.post(
 
 router.get('/history', protect, contractController.getContractHistory);
 
-router.post('/compare', optionalAuth, contractController.compareContracts);
+router.post(
+  '/compare',
+  optionalAuth,
+  analysisLimiter,
+  [
+    body().custom((value) => {
+      const hasA = value.contractA || value.contract_a || value.analysisIdA;
+      const hasB = value.contractB || value.contract_b || value.analysisIdB;
+      if (!hasA || !hasB) {
+        throw new Error('Two contract addresses or analysis IDs are required to compare.');
+      }
+      return true;
+    }),
+    body('blockchain')
+      .optional()
+      .isString()
+      .trim()
+      .toLowerCase()
+      .isIn(SUPPORTED_CHAINS)
+      .withMessage(`blockchain must be one of: ${SUPPORTED_CHAINS.join(', ')}`),
+    body('chain')
+      .optional()
+      .isString()
+      .trim()
+      .toLowerCase()
+      .isIn(SUPPORTED_CHAINS)
+      .withMessage(`chain must be one of: ${SUPPORTED_CHAINS.join(', ')}`),
+    validateRequest,
+  ],
+  contractController.compareContracts
+);
 
 router.get('/:id/findings', protect, contractController.getContractFindingsById);
 router.get('/:id/report', protect, contractController.downloadContractReport);

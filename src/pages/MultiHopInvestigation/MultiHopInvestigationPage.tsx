@@ -544,6 +544,29 @@ export function MultiHopInvestigationPage() {
                     <Sparkles className="h-3.5 w-3.5" />
                     Ask AI Assistant
                   </Link>
+                  <Link
+                    to={`/network-visualization/${encodeURIComponent(result.sourceWallet)}?chain=${result.blockchain}`}
+                    className="wra-btn-secondary"
+                  >
+                    Network Graph
+                  </Link>
+                  <Link
+                    to={`/intelligence-profile?address=${encodeURIComponent(result.sourceWallet)}&chain=${result.blockchain}&autorun=1`}
+                    className="wra-btn-secondary"
+                  >
+                    Intelligence Profile
+                  </Link>
+                  {Array.isArray(result.linkedCaseIds) &&
+                    result.linkedCaseIds.map((cId) => (
+                      <Link
+                        key={cId}
+                        to={`/investigations/${encodeURIComponent(cId)}`}
+                        className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                      >
+                        <Briefcase className="h-3.5 w-3.5" />
+                        Case {cId}
+                      </Link>
+                    ))}
                   <button
                     type="button"
                     onClick={() => setShowSaveModal(true)}

@@ -804,6 +804,34 @@ async function getEvidenceRecordById(rawId, userId) {
     };
   }
 
+  if (prefix === 'FP') {
+    const WalletBehavioralFingerprint = require('../models/WalletBehavioralFingerprint');
+    if (!isValidObjectId(value)) throw new AppError('Invalid fingerprint evidence reference.', 400);
+    const fp = await WalletBehavioralFingerprint.findOne({ _id: value, userId }).lean();
+    if (!fp) throw new AppError('Evidence record not found or inaccessible.', 404);
+    return {
+      refId: `FP:${fp._id.toString()}`,
+      evidenceType: 'behavioral_fingerprint',
+      route: `/wallet-behavioral-fingerprinting?address=${encodeURIComponent(fp.walletAddress)}&chain=${fp.blockchain}&version=${fp.fingerprintVersion || 1}`,
+      record: fp,
+    };
+  }
+
+  if (prefix === 'DEV') {
+    const BehavioralDeviation = require('../models/BehavioralDeviation');
+    const dev = await BehavioralDeviation.findOne({
+      userId,
+      $or: [{ detectionId: value }, ...(isValidObjectId(value) ? [{ _id: value }] : [])],
+    }).lean();
+    if (!dev) throw new AppError('Evidence record not found or inaccessible.', 404);
+    return {
+      refId: `DEV:${dev.detectionId || dev._id.toString()}`,
+      evidenceType: 'behavioral_deviation',
+      route: `/wallet-behavioral-fingerprinting?address=${encodeURIComponent(dev.walletAddress)}&chain=${dev.blockchain}&tab=deviations`,
+      record: dev,
+    };
+  }
+
   // Fallback: look up matching refId inside the user's own stored InvestigationMessages
   const msg = await InvestigationMessage.findOne({
     userId,

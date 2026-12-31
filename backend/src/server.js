@@ -1,37 +1,59 @@
 const env = require('./config/environment');
+const logger = require('./utils/logger');
 const { connectDatabase, disconnectDatabase } = require('./config/database');
 const app = require('./app');
 
 async function startServer() {
-  if (!env.JWT_SECRET) {
-    console.error('Fatal startup error: JWT_SECRET must be set in backend/.env');
+  const envCheck = env.validateEnvironment(env);
+  for (const warning of envCheck.warnings) {
+    logger.warn('Startup configuration warning', { warning });
+  }
+  if (!envCheck.valid) {
+    logger.error('Fatal startup configuration error', { errors: envCheck.errors });
     process.exit(1);
   }
 
   try {
     await connectDatabase();
   } catch (err) {
-    console.error(`Failed to connect to MongoDB: ${err.message}`);
+    logger.error('Failed to connect to MongoDB', { error: err });
     process.exit(1);
   }
 
   const server = app.listen(env.PORT, () => {
-    console.log(
-      `Wallet Risk Analyzer backend listening on http://localhost:${env.PORT} (${env.NODE_ENV})`
-    );
-    console.log(`Swagger API docs available at http://localhost:${env.PORT}/api/docs`);
+    logger.info('Wallet Risk Analyzer backend started', {
+      port: env.PORT,
+      environment: env.NODE_ENV,
+      swaggerEnabled: env.ENABLE_SWAGGER,
+      mlServiceEnabled: env.ML_SERVICE_ENABLED,
+    });
   });
 
   const gracefulShutdown = async (signal) => {
-    console.log(`${signal} received. Closing HTTP server and MongoDB connection...`);
+    logger.info('Graceful shutdown initiated', { signal });
+    const forceTimer = setTimeout(() => {
+      logger.error('Forced shutdown after timeout', { signal });
+      process.exit(1);
+    }, 10000);
+    forceTimer.unref();
+
     server.close(async () => {
-      await disconnectDatabase();
-      process.exit(0);
+      try {
+        await disconnectDatabase();
+        logger.info('HTTP server and MongoDB connection closed cleanly');
+        process.exit(0);
+      } catch (err) {
+        logger.error('Error during shutdown cleanup', { error: err });
+        process.exit(1);
+      }
     });
   };
 
   process.on('SIGINT', () => gracefulShutdown('SIGINT'));
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('unhandledRejection', (reason) => {
+    logger.error('Unhandled promise rejection', { error: reason });
+  });
 }
 
 startServer();

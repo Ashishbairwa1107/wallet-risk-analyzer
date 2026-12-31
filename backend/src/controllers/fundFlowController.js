@@ -39,6 +39,7 @@ async function listTraces(req, res, next) {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 25, 1), 100);
     const sourceWallet = (req.query.sourceWallet || '').trim().toLowerCase();
     const blockchain = (req.query.blockchain || '').trim().toLowerCase();
+    const mode = (req.query.mode || '').trim().toLowerCase();
 
     const query = { userId: req.user._id };
     if (sourceWallet) {
@@ -47,17 +48,23 @@ async function listTraces(req, res, next) {
     if (blockchain && SUPPORTED_CHAINS.includes(blockchain)) {
       query.blockchain = blockchain;
     }
+    if (mode === 'trace' || mode === 'multi_hop_investigation') {
+      query.mode = mode;
+    }
 
     const docs = await FundFlowTrace.find(query)
       .sort({ generatedAt: -1 })
       .limit(limit)
       .select(
-        'sourceWallet destinationWallet blockchain filters nodes edges paths unusualMovements dataCoverage generatedAt'
+        'mode title linkedCaseIds sourceWallet destinationWallet blockchain filters nodes edges paths unusualMovements dataCoverage generatedAt'
       )
       .lean();
 
     const items = docs.map((doc) => ({
       traceId: doc._id.toString(),
+      mode: doc.mode || 'trace',
+      title: doc.title || null,
+      linkedCaseIds: Array.isArray(doc.linkedCaseIds) ? doc.linkedCaseIds : [],
       sourceWallet: doc.sourceWallet,
       destinationWallet: doc.destinationWallet || null,
       blockchain: doc.blockchain,

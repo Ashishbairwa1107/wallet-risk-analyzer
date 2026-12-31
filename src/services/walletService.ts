@@ -111,6 +111,13 @@ export async function getWalletAnalysisById(
     return applyThresholds({ ...data, dataSource: 'backend' }, thresholds);
   }
 
+  if (!options.useDemoMode && !isApiConfigured()) {
+    throw new ApiError(
+      'Backend API URL (VITE_API_BASE_URL) is not configured. Enable Demo Mode to inspect illustrative records.',
+      { isNotConfigured: true }
+    );
+  }
+
   const saved = loadLocalSavedAnalyses();
   if (saved[analysisId]) {
     return applyThresholds(saved[analysisId], thresholds);
@@ -151,6 +158,13 @@ export async function getAnalysisHistory(
       dataSource: 'backend',
       riskCategory: classifyRiskScore(item.riskScore, thresholds),
     }));
+  }
+
+  if (!options.useDemoMode && !isApiConfigured()) {
+    throw new ApiError(
+      'Backend API URL (VITE_API_BASE_URL) is not configured. Enable Demo Mode to inspect illustrative history.',
+      { isNotConfigured: true }
+    );
   }
 
   return loadLocalHistory().map((item) => ({
@@ -514,6 +528,13 @@ export async function getIntelligenceProfileHistory(
     }
   }
 
+  if (!options.useDemoMode && !isApiConfigured()) {
+    throw new ApiError(
+      'Backend API URL (VITE_API_BASE_URL) is not configured. Enable Demo Mode to preview saved profiles.',
+      { isNotConfigured: true }
+    );
+  }
+
   const saved = Object.values(loadLocalSavedProfiles());
   return saved
     .filter((p) => {
@@ -551,6 +572,13 @@ export async function getIntelligenceProfileById(
       `/api/wallet/intelligence-profile/${profileId}`
     );
     return { ...data, dataSource: 'backend' };
+  }
+
+  if (!options.useDemoMode && !isApiConfigured()) {
+    throw new ApiError(
+      'Backend API URL (VITE_API_BASE_URL) is not configured. Enable Demo Mode to inspect illustrative profiles.',
+      { isNotConfigured: true }
+    );
   }
 
   const saved = loadLocalSavedProfiles();

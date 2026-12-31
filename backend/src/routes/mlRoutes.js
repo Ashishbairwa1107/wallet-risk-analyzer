@@ -1,12 +1,14 @@
 const express = require('express');
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 const mlController = require('../controllers/mlController');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
 const { validateRequest } = require('../middleware/validationMiddleware');
+const { analysisLimiter } = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
 
 const SAFE_VERSION_RE = /^[a-zA-Z0-9._-]+$/;
+const ALLOWED_SCOPES = ['elliptic', 'ethereum_wallet', 'contract'];
 const ALLOWED_STRATEGIES = [
   'none',
   'class_weight',
@@ -15,13 +17,35 @@ const ALLOWED_STRATEGIES = [
   'smote',
 ];
 
+const optionalVersionQueryValidator = [
+  query('version')
+    .optional({ nullable: true })
+    .isString()
+    .trim()
+    .matches(SAFE_VERSION_RE)
+    .withMessage('Invalid model version query parameter.'),
+  validateRequest,
+];
+
 // Read-only evaluation & registry inspection endpoints (matches public /model-evaluation page)
-router.get('/evaluation/summary', mlController.getEvaluationSummary);
-router.get('/evaluation/confusion-matrix', mlController.getConfusionMatrix);
-router.get('/evaluation/model-comparison', mlController.getModelComparison);
-router.get('/evaluation/model-info', mlController.getModelInfo);
+router.get('/evaluation/summary', optionalVersionQueryValidator, mlController.getEvaluationSummary);
+router.get('/evaluation/confusion-matrix', optionalVersionQueryValidator, mlController.getConfusionMatrix);
+router.get('/evaluation/model-comparison', optionalVersionQueryValidator, mlController.getModelComparison);
+router.get('/evaluation/model-info', optionalVersionQueryValidator, mlController.getModelInfo);
 router.get('/pipelines', mlController.getPipelines);
-router.get('/models', mlController.listModels);
+router.get(
+  '/models',
+  [
+    query('scope')
+      .optional({ nullable: true })
+      .isString()
+      .trim()
+      .isIn(ALLOWED_SCOPES)
+      .withMessage(`scope must be one of: ${ALLOWED_SCOPES.join(', ')}`),
+    validateRequest,
+  ],
+  mlController.listModels
+);
 router.get(
   '/models/:version',
   [
@@ -35,10 +59,12 @@ router.get(
   mlController.getModelDetail
 );
 
-// Sensitive training operations strictly require authentication
+// Sensitive training operations strictly require authenticated admin role
 router.post(
   '/train',
   protect,
+  authorize('admin'),
+  analysisLimiter,
   [
     body('data_dir')
       .isString()
@@ -66,6 +92,7 @@ router.post(
 router.get(
   '/train/:jobId',
   protect,
+  authorize('admin'),
   [
     param('jobId')
       .isString()

@@ -126,6 +126,11 @@ export interface CaseAttachedTransaction {
 export interface CaseFundFlowReference {
   id: string;
   traceId: string;
+  mode?: 'trace' | 'multi_hop_investigation';
+  title?: string | null;
+  targetRoute?: string;
+  sharedIntermediaryCount?: number;
+  linkedCaseIds?: string[];
   notes: string;
   addedAt: string | null;
   referenceAvailable: boolean;

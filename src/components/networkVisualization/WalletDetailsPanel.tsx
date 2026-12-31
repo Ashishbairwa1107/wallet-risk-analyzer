@@ -260,9 +260,9 @@ export function WalletDetailsPanel({
                       Connected Counterparties
                     </p>
                     <div className="max-h-36 space-y-1 overflow-y-auto pr-0.5">
-                      {walletDetails.connectedCounterparties.slice(0, 8).map((cp) => (
+                      {walletDetails.connectedCounterparties.slice(0, 8).map((cp, idx) => (
                         <button
-                          key={`${cp.address}-${cp.direction}`}
+                          key={`${cp.address}-${idx}`}
                           type="button"
                           onClick={() => onSelectWallet(cp.address)}
                           className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 text-left transition hover:border-blue-300 hover:bg-blue-50/50 dark:border-[#1E2D47] dark:bg-[#0D1526] dark:hover:border-sky-500/40"
@@ -285,6 +285,29 @@ export function WalletDetailsPanel({
                     </div>
                   </div>
                 )}
+
+              {/* Linked Investigation Cases */}
+              {walletDetails?.linkedCases && walletDetails.linkedCases.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Linked Investigation Cases
+                  </p>
+                  <div className="space-y-1">
+                    {walletDetails.linkedCases.map((c) => (
+                      <a
+                        key={c.caseId}
+                        href={`/investigations/${encodeURIComponent(c.caseId)}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-800 transition hover:border-blue-300 hover:bg-blue-50/50 dark:border-[#1E2D47] dark:bg-[#0D1526] dark:text-slate-100"
+                      >
+                        <span className="truncate">
+                          <span className="font-mono text-blue-600 dark:text-sky-400">{c.caseId}</span> · {c.title}
+                        </span>
+                        <span className="shrink-0 text-[10px] text-slate-500">{c.status}</span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Investigation Navigation Actions */}
               <div className="space-y-1.5 border-t border-slate-200/80 pt-3 dark:border-[#1E2D47]">

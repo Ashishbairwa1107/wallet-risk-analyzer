@@ -452,8 +452,18 @@ async function downloadReport(req, res, next) {
     if (!doc.filePath || !fs.existsSync(doc.filePath)) {
       return next(new AppError('Report PDF file is unavailable on disk.', 404));
     }
+    const { assertPathInsideStorage } = require('../utils/walletIdentity');
+    const env = require('../config/environment');
+    if (!assertPathInsideStorage(doc.filePath, env.REPORTS_STORAGE_DIR)) {
+      return next(new AppError('Invalid report file path.', 400));
+    }
+    const safeFileName = String(doc.fileName || 'investigation-report.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${doc.fileName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (doc.sha256Hash) {
+      res.setHeader('X-Report-SHA256', doc.sha256Hash);
+    }
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFileName}"`);
     return res.sendFile(doc.filePath);
   } catch (err) {
     return next(err);

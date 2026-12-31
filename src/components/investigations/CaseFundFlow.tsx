@@ -100,13 +100,22 @@ export function CaseFundFlow({
           <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
             Attach Previously Generated Fund Flow Analysis
           </h3>
-          <Link
-            to="/fund-flow"
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] hover:underline dark:text-[#38BDF8]"
-          >
-            Run New Fund Flow Trace
-            <ExternalLink className="h-3 w-3" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/multi-hop-investigation"
+              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-300"
+            >
+              Run Multi-Hop Investigation
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+            <Link
+              to="/fund-flow"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#0284C7] hover:underline dark:text-[#38BDF8]"
+            >
+              Run New Fund Flow Trace
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -210,10 +219,17 @@ export function CaseFundFlow({
                 <div className="flex items-center gap-2">
                   {ff.referenceAvailable && (
                     <Link
-                      to={`/fund-flow/${ff.traceId}`}
+                      to={
+                        ff.targetRoute ||
+                        (ff.mode === 'multi_hop_investigation'
+                          ? `/multi-hop-investigation/${ff.traceId}`
+                          : `/fund-flow/${ff.traceId}`)
+                      }
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[#38BDF8] hover:text-[#0284C7] dark:border-[#263449] dark:bg-[#111827] dark:text-slate-200"
                     >
-                      Open Visualization
+                      {ff.mode === 'multi_hop_investigation'
+                        ? 'Open Multi-Hop Investigation'
+                        : 'Open Visualization'}
                       <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
                   )}

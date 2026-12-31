@@ -15,7 +15,11 @@ function formatNotification(doc) {
     walletAddress: doc.walletAddress || undefined,
     blockchain: doc.blockchain || undefined,
     analysisId: doc.analysisId ? doc.analysisId.toString() : undefined,
+    contractAddress: doc.contractAddress || undefined,
+    contractAnalysisId: doc.contractAnalysisId ? doc.contractAnalysisId.toString() : undefined,
     reportId: doc.reportId ? doc.reportId.toString() : undefined,
+    caseId: doc.caseId || undefined,
+    investigationCaseId: doc.investigationCaseId ? doc.investigationCaseId.toString() : undefined,
     relationshipAnalysisId: doc.relationshipAnalysisId
       ? doc.relationshipAnalysisId.toString()
       : undefined,

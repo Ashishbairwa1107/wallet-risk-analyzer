@@ -40,15 +40,34 @@ export async function registerUser(payload: RegisterPayload): Promise<AuthRespon
   return data;
 }
 
+export async function fetchCurrentUser(): Promise<UserProfile> {
+  const { data } = await apiClient.get<{ success: boolean; user: UserProfile }>('/api/auth/me');
+  return data.user;
+}
+
+export async function logoutUser(): Promise<void> {
+  if (!isApiConfigured()) {
+    return;
+  }
+  await apiClient.post('/api/auth/logout');
+}
+
 export async function changePassword(payload: {
   currentPassword: string;
   newPassword: string;
-}): Promise<void> {
+}): Promise<{ token?: string }> {
   if (!isApiConfigured()) {
     throw new ApiError(
       'Password updates require a connected authentication backend (VITE_API_BASE_URL).',
       { isNotConfigured: true }
     );
   }
-  await apiClient.post('/api/auth/change-password', payload);
+  const { data } = await apiClient.post<{ success: boolean; token?: string }>(
+    '/api/auth/change-password',
+    payload
+  );
+  if (data.token) {
+    localStorage.setItem('wra_auth_token', data.token);
+  }
+  return { token: data.token };
 }

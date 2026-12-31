@@ -24,9 +24,12 @@ export class ApiError extends Error {
   }
 }
 
+export const UNAUTHORIZED_EVENT = 'wra:unauthorized';
+
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL || undefined,
   timeout: 20000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -53,6 +56,19 @@ apiClient.interceptors.response.use(
     }
 
     const status = error.response.status;
+    const requestUrl = error.config?.url || '';
+    const isAuthCredentialRoute =
+      requestUrl.includes('/api/auth/login') ||
+      requestUrl.includes('/api/auth/register') ||
+      requestUrl.includes('/api/auth/change-password');
+
+    if (status === 401 && !isAuthCredentialRoute && typeof window !== 'undefined') {
+      const hadToken = Boolean(localStorage.getItem('wra_auth_token'));
+      if (hadToken) {
+        window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+      }
+    }
+
     const message =
       error.response.data?.detail ||
       error.response.data?.message ||

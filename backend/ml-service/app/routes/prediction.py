@@ -18,8 +18,9 @@ router = APIRouter()
 @router.get("/health")
 def health_check():
     summary = model_registry.status_summary()
+    has_load_errors = bool(summary.get("load_errors"))
     return {
-        "status": "ok",
+        "status": "degraded" if has_load_errors else "ok",
         "service": "wallet-risk-analyzer-ml-service",
         "models": summary,
     }

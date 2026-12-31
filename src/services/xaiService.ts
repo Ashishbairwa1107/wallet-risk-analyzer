@@ -233,6 +233,13 @@ export async function getXaiExplanationByAnalysisId(
     return { ...data, dataSource: 'backend' };
   }
 
+  if (!options.useDemoMode && !isApiConfigured()) {
+    throw new ApiError(
+      'Backend API URL (VITE_API_BASE_URL) is not configured. Enable Demo Mode to inspect illustrative explanations.',
+      { isNotConfigured: true }
+    );
+  }
+
   const analysis = await getWalletAnalysisById(analysisId, { useDemoMode: true });
   return buildDemoXaiExplanation(analysis);
 }
@@ -246,6 +253,13 @@ export async function getXaiHistory(
     if (!hasAuthToken) return [];
     const { data } = await apiClient.get<{ items: XAIHistoryItem[] }>('/api/xai/history');
     return (data.items || []).map((item) => ({ ...item, dataSource: 'backend' }));
+  }
+
+  if (!options.useDemoMode && !isApiConfigured()) {
+    throw new ApiError(
+      'Backend API URL (VITE_API_BASE_URL) is not configured. Enable Demo Mode to inspect illustrative explanation history.',
+      { isNotConfigured: true }
+    );
   }
 
   return Object.values(DEMO_ANALYSES).map((anl) => {

@@ -287,8 +287,25 @@ async function downloadContractReport(req, res, next) {
       return next(new AppError('Generated PDF report could not be located on disk.', 500));
     }
 
+    const { assertPathInsideStorage } = require('../utils/walletIdentity');
+    const env = require('../config/environment');
+    if (!assertPathInsideStorage(filePath, env.REPORTS_STORAGE_DIR)) {
+      return next(new AppError('Invalid report file path.', 400));
+    }
+
+    try {
+      const { notifyContractReportGenerated } = require('../services/notificationService');
+      await notifyContractReportGenerated({ userId: req.user._id, contractAnalysis: doc });
+    } catch (notifErr) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('[Notification Error] Contract report notification failed:', notifErr.message);
+      }
+    }
+
+    const safeFileName = String(fileName || 'contract-report.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFileName}"`);
     return res.sendFile(filePath);
   } catch (err) {
     return next(err);

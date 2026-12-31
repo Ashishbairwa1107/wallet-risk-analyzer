@@ -331,6 +331,7 @@ def test_17_18_pipeline_separation_and_evaluation_api_endpoints(tmp_path, monkey
         assert len(pipes["limitations"]) >= 10
 
         # Trigger background training job via POST /ml/train (non-blocking 202)
+        monkeypatch.setenv("ML_ADMIN_API_KEY", "test-admin-key")
         _write_synthetic_elliptic_csvs(data_dir, n_steps=8, rows_per_step=20, n_features=10, inject_anomalies=False)
         res_train = client.post(
             "/ml/train",
@@ -340,6 +341,7 @@ def test_17_18_pipeline_separation_and_evaluation_api_endpoints(tmp_path, monkey
                 "random_seed": 42,
                 "model_version": "api-test-v1",
             },
+            headers={"X-ML-Admin-Key": "test-admin-key"},
         )
         assert res_train.status_code == 202
         job_id = res_train.json()["job_id"]

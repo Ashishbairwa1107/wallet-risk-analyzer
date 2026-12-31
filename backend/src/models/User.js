@@ -56,6 +56,15 @@ const userSchema = new mongoose.Schema(
       enum: ['researcher', 'analyst', 'admin'],
       default: 'researcher',
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
     organization: {
       type: String,
       trim: true,

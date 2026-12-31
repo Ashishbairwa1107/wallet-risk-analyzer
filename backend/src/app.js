@@ -1,13 +1,15 @@
+const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
-const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 const swaggerUi = require('swagger-ui-express');
 
 const env = require('./config/environment');
 const swaggerSpec = require('./config/swagger');
+const logger = require('./utils/logger');
+const { generalApiLimiter } = require('./middleware/rateLimitMiddleware');
 const authRoutes = require('./routes/authRoutes');
 const walletRoutes = require('./routes/walletRoutes');
 const intelligenceProfileRoutes = require('./routes/intelligenceProfileRoutes');
@@ -34,12 +36,36 @@ const evidenceIntegrityRoutes = require('./routes/evidenceIntegrityRoutes');
 const riskHeatmapRoutes = require('./routes/riskHeatmapRoutes');
 const behavioralFingerprintingRoutes = require('./routes/behavioralFingerprintingRoutes');
 const { checkMlServiceHealth } = require('./services/mlService');
-const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
+const { AppError, notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
 const app = express();
 
 // Trust proxy when deployed behind reverse proxy
 app.set('trust proxy', 1);
+
+// Request correlation ID & structured request completion log
+app.use((req, res, next) => {
+  const incomingId = req.headers['x-request-id'];
+  const requestId =
+    typeof incomingId === 'string' && /^[a-zA-Z0-9._-]{8,64}$/.test(incomingId)
+      ? incomingId
+      : crypto.randomUUID();
+  req.requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+
+  const startedAt = Date.now();
+  res.on('finish', () => {
+    logger.info('HTTP request completed', {
+      requestId,
+      method: req.method,
+      path: req.originalUrl,
+      statusCode: res.statusCode,
+      durationMs: Date.now() - startedAt,
+    });
+  });
+
+  next();
+});
 
 // Security headers
 app.use(helmet());
@@ -52,13 +78,22 @@ const allowedOrigins = env.FRONTEND_URL.split(',')
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+      if (!origin) {
         return callback(null, true);
       }
-      return callback(new Error(`Origin ${origin} is not allowed by CORS policy.`));
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      if (env.NODE_ENV !== 'production' && allowedOrigins.includes('*')) {
+        return callback(null, true);
+      }
+      return callback(
+        new AppError(`Origin ${origin} is not allowed by CORS policy.`, 403)
+      );
     },
     credentials: true,
     exposedHeaders: [
+      'X-Request-Id',
       'X-Total-Count',
       'X-Page',
       'X-Limit',
@@ -69,22 +104,8 @@ app.use(
   })
 );
 
-// Rate limiting (relaxed in automated test runs)
-if (env.NODE_ENV !== 'test') {
-  app.use(
-    '/api',
-    rateLimit({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      max: env.RATE_LIMIT_MAX_REQUESTS,
-      standardHeaders: true,
-      legacyHeaders: false,
-      message: {
-        success: false,
-        message: 'Too many requests from this IP. Please try again later.',
-      },
-    })
-  );
-}
+// General API rate limiting (skips health endpoints and test environment)
+app.use('/api', generalApiLimiter);
 
 // Body parsers with strict payload limits
 app.use(express.json({ limit: '100kb' }));
@@ -100,28 +121,66 @@ app.use((req, res, next) => {
   next();
 });
 
-// Health endpoint (never exposes secrets or keys)
+// Liveness probe (process running)
+app.get('/api/health/live', (req, res) => {
+  res.status(200).json({
+    success: true,
+    status: 'alive',
+    service: 'wallet-risk-analyzer-backend',
+    uptimeSeconds: Math.round(process.uptime()),
+  });
+});
+
+// Readiness probe (database connected)
+app.get('/api/health/ready', (req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    success: dbReady,
+    status: dbReady ? 'ready' : 'not_ready',
+    database: dbReady ? 'connected' : 'disconnected',
+  });
+});
+
+// Aggregated operational health endpoint (reports each dependency independently, never exposes secrets)
 app.get('/api/health', async (req, res) => {
   const dbReady = mongoose.connection.readyState === 1;
   const mlHealth = await checkMlServiceHealth();
+  const providerConfigured = Boolean(env.ETHERSCAN_API_KEY || env.ALCHEMY_API_KEY);
+  const mlHealthy =
+    !mlHealth.enabled || mlHealth.status === 'reachable';
 
-  res.status(200).json({
-    success: true,
+  const overallStatus = !dbReady
+    ? 'unhealthy'
+    : providerConfigured && mlHealthy
+      ? 'healthy'
+      : 'degraded';
+
+  res.status(dbReady ? 200 : 503).json({
+    success: dbReady,
+    status: overallStatus,
+    application: 'running',
     service: 'wallet-risk-analyzer-backend',
     environment: env.NODE_ENV,
     database: dbReady ? 'connected' : 'disconnected',
     blockchainProvider: {
+      status: providerConfigured ? 'configured' : 'unconfigured',
       etherscanConfigured: Boolean(env.ETHERSCAN_API_KEY),
       alchemyConfigured: Boolean(env.ALCHEMY_API_KEY),
       supportedLiveChains: ['ethereum'],
     },
-    mlService: mlHealth,
+    mlService: {
+      enabled: Boolean(mlHealth.enabled),
+      status: mlHealth.status,
+      ...(mlHealth.details ? { details: mlHealth.details } : {}),
+    },
   });
 });
 
-// OpenAPI / Swagger Documentation
-app.get('/api/docs.json', (req, res) => res.json(swaggerSpec));
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// OpenAPI / Swagger Documentation (disabled by default in production unless ENABLE_SWAGGER=true)
+if (env.ENABLE_SWAGGER) {
+  app.get('/api/docs.json', (req, res) => res.json(swaggerSpec));
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+}
 
 // Application Routes (ordered so static /wallet/* paths precede /:analysisId)
 app.use('/api/auth', authRoutes);

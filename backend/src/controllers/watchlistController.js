@@ -405,6 +405,12 @@ async function updateWatchlistEntry(req, res, next) {
     if (req.body.notes !== undefined) {
       entry.notes = typeof req.body.notes === 'string' ? req.body.notes.trim() : '';
     }
+    if (req.body.addressType !== undefined && ['wallet', 'contract'].includes(req.body.addressType)) {
+      entry.addressType = req.body.addressType;
+    }
+    if (req.body.contractName !== undefined) {
+      entry.contractName = typeof req.body.contractName === 'string' ? req.body.contractName.trim() : '';
+    }
 
     await entry.save();
 

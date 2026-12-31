@@ -565,8 +565,15 @@ export function AdvancedNetworkVisualization() {
             { useDemoMode }
           );
           added += 1;
-        } catch {
-          // Ignore duplicate wallet already in case
+        } catch (walletErr) {
+          const isDuplicate =
+            walletErr &&
+            typeof walletErr === 'object' &&
+            'status' in walletErr &&
+            (walletErr as { status?: number }).status === 409;
+          if (!isDuplicate) {
+            throw walletErr;
+          }
         }
       }
       if (caseNote.trim()) {
@@ -967,7 +974,7 @@ export function AdvancedNetworkVisualization() {
                   onExpandNode={handleExpandNode}
                   onCollapseNode={handleCollapseNode}
                   onOpenProfile={(addr) =>
-                    navigate(`/intelligence-profile?address=${encodeURIComponent(addr)}&blockchain=${blockchain}`)
+                    navigate(`/intelligence-profile?address=${encodeURIComponent(addr)}&chain=${blockchain}&autorun=1`)
                   }
                   onAddToWatchlist={(addr) => setWatchlistModalAddr(addr)}
                   onAddToCase={(addr) => openCaseModal([addr])}
@@ -1005,19 +1012,17 @@ export function AdvancedNetworkVisualization() {
               }}
               onOpenProfile={(addr, analysisId) =>
                 navigate(
-                  analysisId
-                    ? `/intelligence-profile/${analysisId}`
-                    : `/intelligence-profile?address=${encodeURIComponent(addr)}&blockchain=${blockchain}`
+                  `/intelligence-profile?address=${encodeURIComponent(addr)}&chain=${blockchain}${analysisId ? `&analysisId=${encodeURIComponent(analysisId)}` : ''}&autorun=1`
                 )
               }
               onOpenTransactions={(addr) =>
-                navigate(`/transactions?address=${encodeURIComponent(addr)}&blockchain=${blockchain}`)
+                navigate(`/transactions?search=${encodeURIComponent(addr)}`)
               }
               onOpenAnalysis={(addr, analysisId) =>
                 navigate(
                   analysisId
                     ? `/results/${analysisId}`
-                    : `/analyze?address=${encodeURIComponent(addr)}&blockchain=${blockchain}`
+                    : `/analyze?address=${encodeURIComponent(addr)}&chain=${blockchain}`
                 )
               }
               onAddToWatchlist={(addr) => setWatchlistModalAddr(addr)}

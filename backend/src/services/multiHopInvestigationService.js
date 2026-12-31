@@ -1524,6 +1524,9 @@ async function findOwnedInvestigation(id, userId) {
   if (doc.userId.toString() !== userId.toString()) {
     throw new AppError('You do not have permission to access this investigation.', 403);
   }
+  if (doc.mode && doc.mode !== 'multi_hop_investigation') {
+    throw new AppError('Referenced record is not a multi-hop investigation.', 404);
+  }
   return doc;
 }
 

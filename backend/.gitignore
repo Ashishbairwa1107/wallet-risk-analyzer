@@ -1,6 +1,9 @@
 node_modules/
 .env
+.env.*
+!.env.example
 reports/*.pdf
+reports/**/*.pdf
 storage/evidence/
 ml-service/venv/
 ml-service/.venv/

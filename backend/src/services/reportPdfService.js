@@ -1264,6 +1264,16 @@ function renderReportBody(doc, payload, tocEntries) {
       }
     }
 
+    if (has('network_relationship_graph') && payload.networkGraph && payload.networkGraph.nodes?.length > 0) {
+      drawSectionHeading(doc, `${counter.next()}.`, 'Network Relationship Graph', tocEntries);
+      drawNetworkGraph(
+        doc,
+        payload.networkGraph,
+        'Observed Connected Wallets & Intermediary Relationships',
+        'Graph edges show observed transaction connectivity only; not proof of common ownership.'
+      );
+    }
+
     if (has('suspicious_activity_indicators')) {
       drawSectionHeading(doc, `${counter.next()}.`, 'Investigation Observations', tocEntries);
       const obs = payload.observations || {};
@@ -1367,6 +1377,9 @@ function renderReportBody(doc, payload, tocEntries) {
         })),
         { emptyText: 'No transaction evidence attached to this case.' }
       );
+      if (Array.isArray(payload.evidenceItems) && payload.evidenceItems.length > 0) {
+        renderEvidenceTable(doc, `${counter.next()}.`, payload.evidenceItems, tocEntries);
+      }
     }
 
     if (has('fund_flow_visualization')) {
@@ -1475,6 +1488,25 @@ function renderReportBody(doc, payload, tocEntries) {
           );
         });
       }
+    }
+
+    if (Array.isArray(payload.activityLog) && payload.activityLog.length > 0) {
+      drawSectionHeading(doc, `${counter.next()}.`, 'Investigation Activity Timeline', tocEntries);
+      drawTable(
+        doc,
+        [
+          { key: 'time', label: 'Timestamp UTC', width: 105 },
+          { key: 'event', label: 'Event', width: 115, bold: true },
+          { key: 'actor', label: 'Actor', width: 85 },
+          { key: 'desc', label: 'Details', width: 202 },
+        ],
+        payload.activityLog.slice(0, 40).map((a) => ({
+          time: formatReadableDate(a.timestamp || a.createdAt),
+          event: a.eventType || a.action || 'Event',
+          actor: a.actorName || 'Investigator',
+          desc: a.description || '—',
+        }))
+      );
     }
   }
 

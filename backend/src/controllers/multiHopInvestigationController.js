@@ -348,6 +348,11 @@ async function expandWallet(req, res, next) {
 async function deleteInvestigation(req, res, next) {
   try {
     const doc = await findOwnedInvestigation(req.params.id, req.user._id);
+    const InvestigationCase = require('../models/InvestigationCase');
+    await InvestigationCase.updateMany(
+      { userId: req.user._id, 'fundFlowReferences.traceId': doc._id },
+      { $pull: { fundFlowReferences: { traceId: doc._id } } }
+    ).catch(() => {});
     await FundFlowTrace.deleteOne({ _id: doc._id });
     return res.status(200).json({
       success: true,

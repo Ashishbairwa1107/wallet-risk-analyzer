@@ -12,6 +12,7 @@ Guarantees:
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hmac
 import os
 from pathlib import Path
 import threading
@@ -232,7 +233,12 @@ def get_registered_model_detail(version: str) -> Dict[str, Any]:
 
 def _validate_admin_key(provided_key: Optional[str]) -> None:
     expected = os.getenv("ML_ADMIN_API_KEY", "").strip()
-    if expected and provided_key != expected:
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="Training endpoint is disabled: ML_ADMIN_API_KEY is not configured on the ML service.",
+        )
+    if not provided_key or not hmac.compare_digest(provided_key, expected):
         raise HTTPException(
             status_code=401,
             detail="Unauthorized: invalid or missing X-ML-Admin-Key header for training operation.",
@@ -245,6 +251,12 @@ def _validate_dataset_dir(data_dir_str: str) -> Path:
 
     candidate = Path(data_dir_str).expanduser().resolve()
     allowed_root = os.getenv("ML_ALLOWED_DATA_DIR", "").strip()
+    is_prod = os.getenv("ENVIRONMENT", os.getenv("ENV", "development")).strip().lower() == "production"
+    if is_prod and not allowed_root:
+        raise HTTPException(
+            status_code=503,
+            detail="Training endpoint requires ML_ALLOWED_DATA_DIR to be configured in production.",
+        )
     if allowed_root:
         root_resolved = Path(allowed_root).expanduser().resolve()
         try:
@@ -307,7 +319,7 @@ def _run_training_worker(
         with _JOBS_LOCK:
             _TRAINING_JOBS[job_id]["status"] = "failed"
             _TRAINING_JOBS[job_id]["completed_at"] = datetime.now(timezone.utc).isoformat()
-            _TRAINING_JOBS[job_id]["error"] = str(exc)
+            _TRAINING_JOBS[job_id]["error"] = f"Training failed ({type(exc).__name__}). Check server logs for details."
 
 
 def start_training_job(

@@ -1,4 +1,4 @@
-import { Brain, CheckCircle2, FileCode2, FileText, GitCompare, ShieldAlert } from 'lucide-react';
+import { Brain, Briefcase, CheckCircle2, FileCode2, FileText, GitCompare, ShieldAlert } from 'lucide-react';
 import { AppNotification, NotificationType } from '@/types/wallet';
 
 export const NOTIFICATION_CATEGORY_META: Record<
@@ -75,6 +75,13 @@ export const NOTIFICATION_CATEGORY_META: Record<
     iconWrapperClass: 'border-orange-500/30 bg-orange-500/15 text-orange-500',
     badgeClass: 'border-orange-500/30 bg-orange-500/10 text-orange-600 dark:text-orange-300',
   },
+  investigation_updated: {
+    label: 'Investigation Updated',
+    shortLabel: 'Case',
+    icon: Briefcase,
+    iconWrapperClass: 'border-indigo-500/30 bg-indigo-500/15 text-indigo-500',
+    badgeClass: 'border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300',
+  },
 };
 
 export function formatRelativeTime(isoString: string): string {
@@ -95,8 +102,15 @@ export function formatRelativeTime(isoString: string): string {
 }
 
 export function getNotificationTargetRoute(notification: AppNotification): string {
-  if (notification.metadata?.link && typeof notification.metadata.link === 'string') {
-    return notification.metadata.link;
+  const link = notification.metadata?.link;
+  if (typeof link === 'string' && link.startsWith('/') && !link.startsWith('//')) {
+    return link;
+  }
+  if (notification.caseId) {
+    return `/investigations/${encodeURIComponent(notification.caseId)}`;
+  }
+  if (notification.relationshipAnalysisId) {
+    return `/suspicious-wallets/${notification.relationshipAnalysisId}`;
   }
   if (notification.contractAnalysisId) {
     return `/contracts/${notification.contractAnalysisId}`;
@@ -105,7 +119,7 @@ export function getNotificationTargetRoute(notification: AppNotification): strin
     return `/results/${notification.analysisId}`;
   }
   if (notification.type === 'report_generated') {
-    return '/reports';
+    return '/report-center';
   }
   return '/notifications';
 }

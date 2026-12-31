@@ -374,6 +374,13 @@ export function NotificationsPage() {
                   <option value="analysis_completed">Analysis Completed</option>
                   <option value="high_risk">High-Risk Alerts</option>
                   <option value="report_generated">Report Generated</option>
+                  <option value="contract_analysis_completed">Contract Analysis Completed</option>
+                  <option value="contract_high_risk">High/Critical Contract Risk</option>
+                  <option value="contract_findings_changed">Contract Findings Changed</option>
+                  <option value="contract_report_generated">Contract Report Generated</option>
+                  <option value="xai_explanation_generated">XAI Explanation Ready</option>
+                  <option value="relationship_alert">Relationship Alert</option>
+                  <option value="investigation_updated">Investigation Updated</option>
                 </select>
               </div>
             </div>
@@ -589,7 +596,11 @@ export function NotificationsPage() {
                           </button>
                         )}
 
-                      {(notification.analysisId || notification.metadata?.link) && (
+                      {(notification.analysisId ||
+                        notification.contractAnalysisId ||
+                        notification.relationshipAnalysisId ||
+                        notification.caseId ||
+                        notification.metadata?.link) && (
                         <button
                           type="button"
                           onClick={(e) => {

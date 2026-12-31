@@ -254,6 +254,11 @@ async function getRelationshipPatterns(req, res, next) {
 async function deleteRelationshipAnalysis(req, res, next) {
   try {
     const doc = await loadOwnedAnalysis(req.params.id, req.user._id, '_id userId');
+    const InvestigationCase = require('../models/InvestigationCase');
+    await InvestigationCase.updateMany(
+      { userId: req.user._id, 'relationshipAnalysisReferences.relationshipAnalysisId': doc._id },
+      { $pull: { relationshipAnalysisReferences: { relationshipAnalysisId: doc._id } } }
+    ).catch(() => {});
     await WalletRelationshipAnalysis.deleteOne({ _id: doc._id });
 
     return res.status(200).json({

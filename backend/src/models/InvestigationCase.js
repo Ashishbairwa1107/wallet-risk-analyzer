@@ -512,6 +512,7 @@ investigationCaseSchema.index({ caseId: 1 }, { unique: true });
 investigationCaseSchema.index({ userId: 1, createdAt: -1 });
 investigationCaseSchema.index({ userId: 1, updatedAt: -1 });
 investigationCaseSchema.index({ userId: 1, status: 1 });
+investigationCaseSchema.index({ userId: 1, status: 1, updatedAt: -1 });
 investigationCaseSchema.index({ userId: 1, priority: 1 });
 investigationCaseSchema.index({ userId: 1, isDeleted: 1, createdAt: -1 });
 investigationCaseSchema.index({ userId: 1, isDeleted: 1, title: 1 });

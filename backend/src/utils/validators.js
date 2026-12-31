@@ -31,8 +31,14 @@ function isLiveChainSupported(chain) {
   return LIVE_SUPPORTED_CHAINS.includes(chain);
 }
 
+const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
+
 function isValidObjectId(id) {
-  return typeof id === 'string' && mongoose.Types.ObjectId.isValid(id);
+  return (
+    typeof id === 'string' &&
+    OBJECT_ID_REGEX.test(id) &&
+    mongoose.Types.ObjectId.isValid(id)
+  );
 }
 
 module.exports = {

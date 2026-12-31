@@ -1731,7 +1731,13 @@ async function analyzeAndPersistWalletRelationships(body, userId) {
       });
     }
 
-    await notifyRelationshipAlerts({ userId, analysis: savedDoc });
+    try {
+      await notifyRelationshipAlerts({ userId, analysis: savedDoc });
+    } catch (notifErr) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('[Notification Error] Relationship alert failed:', notifErr.message);
+      }
+    }
 
     return formatRelationshipDocument(savedDoc);
   })();

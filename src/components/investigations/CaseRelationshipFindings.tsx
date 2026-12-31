@@ -74,6 +74,12 @@ export function CaseRelationshipFindings({
 
   return (
     <div className="space-y-6">
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs text-slate-700 dark:text-slate-300">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+        <p>
+          <strong>Analytical Scope Limitation:</strong> Shared counterparties and graph proximity do not establish common ownership, coordinated control, or illicit intent without independent corroborating evidence.
+        </p>
+      </div>
       <form
         onSubmit={handleAttach}
         className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-[#263449] dark:bg-[#172033]"

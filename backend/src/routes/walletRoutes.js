@@ -3,6 +3,7 @@ const { body } = require('express-validator');
 const walletController = require('../controllers/walletController');
 const { optionalAuth } = require('../middleware/authMiddleware');
 const { validateRequest } = require('../middleware/validationMiddleware');
+const { analysisLimiter } = require('../middleware/rateLimitMiddleware');
 const { SUPPORTED_CHAINS } = require('../utils/validators');
 
 const router = express.Router();
@@ -10,6 +11,7 @@ const router = express.Router();
 router.post(
   '/analyze',
   optionalAuth,
+  analysisLimiter,
   [
     body('wallet_address')
       .optional()

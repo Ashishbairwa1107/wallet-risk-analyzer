@@ -293,9 +293,9 @@ async function buildUserGraphIndex(userId, blockchain) {
       .select('sourceWallet destinationWallet nodes edges generatedAt')
       .lean(),
     ContractAnalysis.find({ userId, blockchain })
-      .sort({ createdAt: -1 })
+      .sort({ generatedAt: -1 })
       .limit(100)
-      .select('contractAddress contractName riskScore riskCategory createdAt')
+      .select('contractAddress normalizedAddress contractMetadata.contractName riskScore riskCategory generatedAt')
       .lean(),
   ]);
 
@@ -397,7 +397,15 @@ async function buildUserGraphIndex(userId, blockchain) {
           edge.transactionCount = Math.max(1, Number(re.transactionCount || re.txCount || 1));
           edge.sources.add('relationship_analysis');
           const assetSym = String(re.assetSymbol || nativeSymbol).toUpperCase();
-          if (typeof re.totalValue === 'number' && Number.isFinite(re.totalValue) && !re.mixedUnits) {
+          if (Array.isArray(re.volumeByAsset) && re.volumeByAsset.length > 0) {
+            for (const entry of re.volumeByAsset) {
+              const sym = String(entry?.symbol || nativeSymbol).toUpperCase();
+              const amt = Number(entry?.totalVolume);
+              if (Number.isFinite(amt) && amt >= 0) {
+                edge.volumeByAsset[sym] = roundAmount((edge.volumeByAsset[sym] || 0) + amt, 6);
+              }
+            }
+          } else if (typeof re.totalValue === 'number' && Number.isFinite(re.totalValue) && !re.mixedUnits) {
             edge.volumeByAsset[assetSym] = roundAmount(re.totalValue, 6);
           } else if (re.assetVolumes && typeof re.assetVolumes === 'object') {
             for (const [sym, amt] of Object.entries(re.assetVolumes)) {
@@ -407,8 +415,13 @@ async function buildUserGraphIndex(userId, blockchain) {
           }
           edge.firstInteractionAt = toIsoOrNull(re.firstInteractionAt);
           edge.lastInteractionAt = toIsoOrNull(re.lastInteractionAt);
-          if (Array.isArray(re.txHashes)) {
-            edge.txHashes = re.txHashes.slice(0, 25);
+          const hashes = Array.isArray(re.txHashes)
+            ? re.txHashes
+            : Array.isArray(re.sampleTxHashes)
+              ? re.sampleTxHashes
+              : [];
+          if (hashes.length > 0) {
+            edge.txHashes = hashes.slice(0, 25);
           }
           if (Array.isArray(re.txTimestamps)) {
             edge.txTimestamps = re.txTimestamps.slice(0, 50);
@@ -421,11 +434,23 @@ async function buildUserGraphIndex(userId, blockchain) {
           if (relCount > existing.transactionCount) {
             existing.transactionCount = relCount;
           }
-          if (Array.isArray(re.txHashes)) {
-            for (const h of re.txHashes) {
-              if (existing.txHashes.length < 25 && !existing.txHashes.includes(h)) {
-                existing.txHashes.push(h);
+          if (Array.isArray(re.volumeByAsset) && Object.keys(existing.volumeByAsset).length === 0) {
+            for (const entry of re.volumeByAsset) {
+              const sym = String(entry?.symbol || nativeSymbol).toUpperCase();
+              const amt = Number(entry?.totalVolume);
+              if (Number.isFinite(amt) && amt >= 0) {
+                existing.volumeByAsset[sym] = roundAmount((existing.volumeByAsset[sym] || 0) + amt, 6);
               }
+            }
+          }
+          const hashes = Array.isArray(re.txHashes)
+            ? re.txHashes
+            : Array.isArray(re.sampleTxHashes)
+              ? re.sampleTxHashes
+              : [];
+          for (const h of hashes) {
+            if (h && existing.txHashes.length < 25 && !existing.txHashes.includes(h)) {
+              existing.txHashes.push(h);
             }
           }
           const isoFirst = toIsoOrNull(re.firstInteractionAt);
@@ -463,25 +488,74 @@ async function buildUserGraphIndex(userId, blockchain) {
         const key = `${s}__${t}`;
         ensureNode(nodeMap, s, blockchain, { dataSource: 'fund_flow' });
         ensureNode(nodeMap, t, blockchain, { dataSource: 'fund_flow' });
+        const feHashes = Array.isArray(fe.txHashes)
+          ? fe.txHashes
+          : Array.isArray(fe.transactions)
+            ? fe.transactions.map((x) => x?.txHash || x?.hash || x?.transactionHash).filter(Boolean)
+            : fe.txHash
+              ? [fe.txHash]
+              : [];
+        const feCount = Math.max(
+          1,
+          Number(
+            fe.txCount ||
+              fe.transactionCount ||
+              (Array.isArray(fe.transactions) ? fe.transactions.length : 1)
+          )
+        );
         if (!edgeMap.has(key)) {
           const edge = createEmptyEdge(s, t);
-          edge.transactionCount = Math.max(1, Number(fe.txCount || fe.transactionCount || 1));
+          edge.transactionCount = feCount;
           edge.sources.add('fund_flow');
-          const sym = String(fe.assetSymbol || fe.tokenSymbol || nativeSymbol).toUpperCase();
-          const amt = Number(fe.totalValue ?? fe.value ?? 0);
-          if (Number.isFinite(amt) && amt >= 0 && !fe.mixedUnits) {
-            edge.volumeByAsset[sym] = roundAmount(amt, 6);
+          if (Array.isArray(fe.amountsByAsset) && fe.amountsByAsset.length > 0) {
+            for (const entry of fe.amountsByAsset) {
+              const sym = String(entry?.symbol || entry?.asset || nativeSymbol).toUpperCase();
+              const amt = Number(entry?.amount ?? entry?.totalVolume);
+              if (Number.isFinite(amt) && amt >= 0) {
+                edge.volumeByAsset[sym] = roundAmount((edge.volumeByAsset[sym] || 0) + amt, 6);
+              }
+            }
+          } else {
+            const sym = String(fe.assetSymbol || fe.tokenSymbol || nativeSymbol).toUpperCase();
+            const amt = Number(fe.totalValue ?? fe.value ?? fe.amount ?? 0);
+            if (Number.isFinite(amt) && amt >= 0 && !fe.mixedUnits) {
+              edge.volumeByAsset[sym] = roundAmount(amt, 6);
+            }
           }
           edge.firstInteractionAt = toIsoOrNull(fe.firstTimestamp || fe.firstInteractionAt);
           edge.lastInteractionAt = toIsoOrNull(fe.lastTimestamp || fe.lastInteractionAt);
-          if (Array.isArray(fe.txHashes)) {
-            edge.txHashes = fe.txHashes.slice(0, 25);
-          } else if (fe.txHash) {
-            edge.txHashes = [fe.txHash];
+          if (feHashes.length > 0) {
+            edge.txHashes = feHashes.slice(0, 25);
           }
           edgeMap.set(key, edge);
         } else {
-          edgeMap.get(key).sources.add('fund_flow');
+          const existing = edgeMap.get(key);
+          existing.sources.add('fund_flow');
+          if (feCount > existing.transactionCount) {
+            existing.transactionCount = feCount;
+          }
+          if (Array.isArray(fe.amountsByAsset) && Object.keys(existing.volumeByAsset).length === 0) {
+            for (const entry of fe.amountsByAsset) {
+              const sym = String(entry?.symbol || entry?.asset || nativeSymbol).toUpperCase();
+              const amt = Number(entry?.amount ?? entry?.totalVolume);
+              if (Number.isFinite(amt) && amt >= 0) {
+                existing.volumeByAsset[sym] = roundAmount((existing.volumeByAsset[sym] || 0) + amt, 6);
+              }
+            }
+          }
+          for (const h of feHashes) {
+            if (h && existing.txHashes.length < 25 && !existing.txHashes.includes(h)) {
+              existing.txHashes.push(h);
+            }
+          }
+          const isoFirst = toIsoOrNull(fe.firstTimestamp || fe.firstInteractionAt);
+          const isoLast = toIsoOrNull(fe.lastTimestamp || fe.lastInteractionAt);
+          if (isoFirst && (!existing.firstInteractionAt || isoFirst < existing.firstInteractionAt)) {
+            existing.firstInteractionAt = isoFirst;
+          }
+          if (isoLast && (!existing.lastInteractionAt || isoLast > existing.lastInteractionAt)) {
+            existing.lastInteractionAt = isoLast;
+          }
         }
       }
     }
@@ -489,14 +563,14 @@ async function buildUserGraphIndex(userId, blockchain) {
 
   // 5. Enrich contract metadata
   for (const c of contractDocs) {
-    const addr = normalizeAddress(c.contractAddress);
+    const addr = normalizeAddress(c.normalizedAddress || c.contractAddress);
     if (!addr) continue;
     ensureNode(nodeMap, addr, blockchain, {
       riskScore: c.riskScore,
-      riskCategory: c.riskCategory,
+      riskCategory: normalizeRiskCategory(c.riskCategory, c.riskScore),
       isContract: true,
-      contractName: c.contractName || null,
-      lastAnalyzedAt: c.createdAt,
+      contractName: c.contractMetadata?.contractName || null,
+      lastAnalyzedAt: c.generatedAt,
       dataSource: 'contract_analysis',
     });
   }
@@ -1240,9 +1314,9 @@ async function getWalletDetails(req, res, next) {
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
-      ContractAnalysis.findOne({ userId: req.user._id, contractAddress: address, blockchain })
-        .sort({ createdAt: -1 })
-        .select('contractName riskScore riskCategory analysisType createdAt')
+      ContractAnalysis.findOne({ userId: req.user._id, normalizedAddress: address, blockchain })
+        .sort({ generatedAt: -1 })
+        .select('contractAddress normalizedAddress contractMetadata.contractName riskScore riskCategory analysisType generatedAt')
         .lean(),
       Watchlist.findOne({ userId: req.user._id, walletAddress: address, blockchain })
         .select('_id label notes')
@@ -1250,6 +1324,7 @@ async function getWalletDetails(req, res, next) {
       InvestigationCase.find({
         userId: req.user._id,
         'wallets.walletAddress': address,
+        isDeleted: { $ne: true },
       })
         .select('_id caseId title status')
         .limit(10)
@@ -1260,26 +1335,40 @@ async function getWalletDetails(req, res, next) {
     const latestAnalysis = analyses[0] || null;
     const graphNode = index.nodeMap.get(address) || null;
 
-    // Collect connected counterparties directly from the user's graph index
-    const counterparties = [];
+    // Collect deduplicated connected counterparties directly from the user's graph index
+    const cpMap = new Map();
     for (const edge of index.edgeMap.values()) {
       if (edge.source !== address && edge.target !== address) continue;
       const otherAddr = edge.source === address ? edge.target : edge.source;
       const otherNode = index.nodeMap.get(otherAddr);
       const serialized = serializeEdge(edge, index.nodeMap, address, index.sharedCounterpartySet);
-      counterparties.push({
-        address: otherAddr,
-        shortAddress: shortenAddress(otherAddr),
-        direction: edge.source === address ? 'outgoing' : 'incoming',
-        transactionCount: serialized.transactionCount,
-        volume: serialized.volume,
-        assetSymbol: serialized.assetSymbol,
-        mixedUnits: serialized.mixedUnits,
-        riskCategory: otherNode?.riskCategory || 'Unknown',
-        riskScore: otherNode?.riskScore ?? null,
-        lastInteractionAt: serialized.lastInteractionAt,
-      });
+      const dir = edge.source === address ? 'outgoing' : 'incoming';
+      const existing = cpMap.get(otherAddr);
+      if (!existing) {
+        cpMap.set(otherAddr, {
+          address: otherAddr,
+          shortAddress: shortenAddress(otherAddr),
+          direction: dir,
+          transactionCount: serialized.transactionCount,
+          volume: serialized.volume,
+          assetSymbol: serialized.assetSymbol,
+          mixedUnits: serialized.mixedUnits,
+          riskCategory: otherNode?.riskCategory || 'Unknown',
+          riskScore: otherNode?.riskScore ?? null,
+          lastInteractionAt: serialized.lastInteractionAt,
+        });
+      } else {
+        existing.transactionCount += serialized.transactionCount;
+        if (existing.direction !== dir) existing.direction = 'both';
+        if (
+          serialized.lastInteractionAt &&
+          (!existing.lastInteractionAt || serialized.lastInteractionAt > existing.lastInteractionAt)
+        ) {
+          existing.lastInteractionAt = serialized.lastInteractionAt;
+        }
+      }
     }
+    const counterparties = Array.from(cpMap.values());
     counterparties.sort((a, b) => b.transactionCount - a.transactionCount);
 
     const hasData = Boolean(latestAnalysis || graphNode || contractDoc);
@@ -1322,11 +1411,11 @@ async function getWalletDetails(req, res, next) {
         firstTransactionDate,
         lastTransactionDate,
         riskIndicators: latestAnalysis?.suspiciousIndicators || [],
-        lastAnalysisDate: toIsoOrNull(latestAnalysis?.createdAt || graphNode?.lastAnalyzedAt || contractDoc?.createdAt),
+        lastAnalysisDate: toIsoOrNull(latestAnalysis?.createdAt || graphNode?.lastAnalyzedAt || contractDoc?.generatedAt),
         latestAnalysisId: latestAnalysis?._id?.toString() || null,
         analysisSource: latestAnalysis?.analysisSource || graphNode?.analysisSource || null,
         isContract: Boolean(contractDoc || graphNode?.isContract),
-        contractName: contractDoc?.contractName || graphNode?.contractName || null,
+        contractName: contractDoc?.contractMetadata?.contractName || graphNode?.contractName || null,
         inWatchlist: Boolean(watchlistDoc),
         watchlistEntry: watchlistDoc
           ? { id: watchlistDoc._id.toString(), label: watchlistDoc.label, notes: watchlistDoc.notes }

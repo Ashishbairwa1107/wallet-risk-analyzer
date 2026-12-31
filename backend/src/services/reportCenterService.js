@@ -166,26 +166,49 @@ async function generateReport({
         }
       }
 
-      evidenceRecord = await registerFromExistingFile({
-        user,
-        filePath: pdfInfo.filePath,
-        fileName: pdfInfo.fileName,
-        title: reportTitle,
-        description: `Auto-registered ${REPORT_TYPE_LABELS[reportType]} (${reportId}, v${version}).`,
-        category: REPORT_TYPE_TO_EVIDENCE_CATEGORY[reportType] || 'Investigation Report',
-        caseId: payload.caseId || null,
-        investigationCaseId: payload.sourceType === 'InvestigationCase' ? payload.sourceRefId : null,
-        reportId,
-        reportObjectId: reportDoc._id,
-        reportVersion: version,
-        previousEvidenceId,
-        source: 'report_center',
-      });
+      try {
+        evidenceRecord = await registerFromExistingFile({
+          user,
+          filePath: pdfInfo.filePath,
+          fileName: pdfInfo.fileName,
+          title: reportTitle,
+          description: `Auto-registered ${REPORT_TYPE_LABELS[reportType]} (${reportId}, v${version}).`,
+          category: REPORT_TYPE_TO_EVIDENCE_CATEGORY[reportType] || 'Investigation Report',
+          caseId: payload.caseId || null,
+          investigationCaseId: payload.sourceType === 'InvestigationCase' ? payload.sourceRefId : null,
+          reportId,
+          reportObjectId: reportDoc._id,
+          reportVersion: version,
+          previousEvidenceId,
+          source: 'report_center',
+        });
 
-      reportDoc.evidenceId = evidenceRecord.evidenceId;
+        reportDoc.evidenceId = evidenceRecord.evidenceId;
+      } catch (evErr) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error('[Evidence Integrity] Auto-registration skipped for report center:', evErr.message);
+        }
+      }
     }
 
     await reportDoc.save();
+
+    try {
+      const { notifyCenterReportGenerated } = require('./notificationService');
+      await notifyCenterReportGenerated({
+        userId: user._id,
+        reportDoc,
+        reportTitle,
+        reportType,
+        walletAddress: payload.walletAddresses?.[0] || payload.walletAddress || null,
+        blockchain: payload.blockchain || null,
+        caseId: payload.caseId || null,
+      });
+    } catch (notifErr) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('[Notification Error] Report center notification failed:', notifErr.message);
+      }
+    }
 
     return {
       report: reportDoc.toClientJSON(),

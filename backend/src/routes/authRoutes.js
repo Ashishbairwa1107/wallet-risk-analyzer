@@ -3,11 +3,13 @@ const { body } = require('express-validator');
 const authController = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 const { validateRequest } = require('../middleware/validationMiddleware');
+const { authLimiter } = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
 
 router.post(
   '/register',
+  authLimiter,
   [
     body('fullName')
       .trim()
@@ -26,6 +28,7 @@ router.post(
 
 router.post(
   '/login',
+  authLimiter,
   [
     body('email').trim().isEmail().withMessage('Please provide a valid email address.'),
     body('password').isString().notEmpty().withMessage('Password is required.'),
@@ -40,6 +43,7 @@ router.post('/logout', authController.logout);
 
 router.post(
   '/change-password',
+  authLimiter,
   protect,
   [
     body('currentPassword').isString().notEmpty().withMessage('Current password is required.'),

@@ -503,6 +503,21 @@ async function generateInvestigationPdfReport(caseIdParam, user) {
     metadata: { reportId, reportVersion },
   });
 
+  try {
+    const { notifyCenterReportGenerated } = require('./notificationService');
+    await notifyCenterReportGenerated({
+      userId: user._id,
+      reportDoc,
+      reportTitle: `Investigation Report ${enriched.caseId} (v${reportVersion})`,
+      reportType: 'complete_investigation',
+      caseId: enriched.caseId,
+    });
+  } catch (notifErr) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[Notification Error] Case report notification failed:', notifErr.message);
+    }
+  }
+
   return formatReportRecord(reportDoc);
 }
 

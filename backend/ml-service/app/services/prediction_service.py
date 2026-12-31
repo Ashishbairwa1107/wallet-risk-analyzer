@@ -128,7 +128,7 @@ def predict_wallet_behavior(request: PredictRequest) -> PredictResponse:
     except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail=f"Model inference failed on provided feature schema: {exc}",
+            detail="Model inference failed on the provided feature schema.",
         ) from exc
 
     prob = float(np.clip(prob, 0.0, 1.0))
@@ -220,7 +220,7 @@ def predict_elliptic_transaction(request: EllipticTransactionRequest) -> Ellipti
     except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail=f"Elliptic model inference failed: {exc}",
+            detail="Elliptic model inference failed.",
         ) from exc
 
     pred_label = "illicit" if illicit_prob >= 0.5 else "licit"

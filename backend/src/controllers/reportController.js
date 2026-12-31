@@ -80,8 +80,16 @@ async function downloadReport(req, res, next) {
       }
     }
 
+    const { assertPathInsideStorage } = require('../utils/walletIdentity');
+    const env = require('../config/environment');
+    if (!assertPathInsideStorage(filePath, env.REPORTS_STORAGE_DIR)) {
+      return next(new AppError('Invalid report file path.', 400));
+    }
+
+    const safeFileName = String(fileName || 'wallet-report.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFileName}"`);
     return res.sendFile(filePath);
   } catch (err) {
     return next(err);

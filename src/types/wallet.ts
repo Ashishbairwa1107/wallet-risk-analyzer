@@ -367,7 +367,8 @@ export type NotificationType =
   | 'contract_findings_changed'
   | 'contract_report_generated'
   | 'xai_explanation_generated'
-  | 'relationship_alert';
+  | 'relationship_alert'
+  | 'investigation_updated';
 
 export interface NotificationIndicatorSummary {
   id?: string;
@@ -409,6 +410,9 @@ export interface AppNotification {
   contractAddress?: string;
   contractAnalysisId?: string;
   reportId?: string;
+  relationshipAnalysisId?: string;
+  caseId?: string;
+  investigationCaseId?: string;
   metadata: NotificationMetadata;
   isRead: boolean;
   createdAt: string;

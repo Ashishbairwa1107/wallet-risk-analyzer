@@ -507,6 +507,7 @@ export function WalletResultPage() {
         {/* E. Behavioral Timeline */}
         <BehavioralTimeline
           analysisId={result.analysisId}
+          walletAddress={result.walletAddress}
           transactions={result.transactions}
           chain={result.chain}
           dataSource={result.dataSource}

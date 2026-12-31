@@ -267,7 +267,26 @@ async function generateGroundedCompletion({
 
   let serializedContext = JSON.stringify(evidenceContext);
   if (serializedContext.length > env.AI_MAX_CONTEXT_CHARS) {
-    serializedContext = `${serializedContext.slice(0, env.AI_MAX_CONTEXT_CHARS - 120)}... [TRUNCATED_FOR_CONTEXT_LIMIT]`;
+    // Gracefully compact large arrays inside a shallow clone so JSON stays valid
+    const compacted = { ...evidenceContext, contextTruncated: true };
+    const arrayKeys = Object.keys(compacted).filter((k) => Array.isArray(compacted[k]));
+    arrayKeys.sort((a, b) => JSON.stringify(compacted[b]).length - JSON.stringify(compacted[a]).length);
+    for (const key of arrayKeys) {
+      if (JSON.stringify(compacted).length <= env.AI_MAX_CONTEXT_CHARS) break;
+      const arr = compacted[key];
+      if (arr.length > 5) {
+        compacted[key] = arr.slice(0, Math.max(3, Math.floor(arr.length / 2)));
+      }
+    }
+    serializedContext = JSON.stringify(compacted);
+    if (serializedContext.length > env.AI_MAX_CONTEXT_CHARS) {
+      serializedContext = JSON.stringify({
+        contextTruncated: true,
+        summary: 'Evidence context exceeded size limit; key wallet/case metadata retained.',
+        walletAddress: evidenceContext.walletAddress || null,
+        caseId: evidenceContext.caseId || null,
+      });
+    }
   }
 
   const trimmedHistory = history

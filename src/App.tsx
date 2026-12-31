@@ -5,6 +5,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { SettingsProvider } from '@/context/SettingsContext';
 import { WatchlistProvider } from '@/context/WatchlistContext';
 import { NotificationProvider } from '@/context/NotificationContext';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AppRoutes } from '@/routes/AppRoutes';
 
 function ThemedToaster() {
@@ -14,20 +15,22 @@ function ThemedToaster() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <ThemeProvider>
-        <AuthProvider>
-          <SettingsProvider>
-            <NotificationProvider>
-              <WatchlistProvider>
-                <AppRoutes />
-                <ThemedToaster />
-              </WatchlistProvider>
-            </NotificationProvider>
-          </SettingsProvider>
-        </AuthProvider>
-      </ThemeProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <ThemeProvider>
+          <AuthProvider>
+            <SettingsProvider>
+              <NotificationProvider>
+                <WatchlistProvider>
+                  <AppRoutes />
+                  <ThemedToaster />
+                </WatchlistProvider>
+              </NotificationProvider>
+            </SettingsProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 

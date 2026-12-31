@@ -1,9 +1,11 @@
 const User = require('../models/User');
 const {
   generateToken,
+  verifyToken,
   attachAuthCookie,
   clearAuthCookie,
 } = require('../utils/generateToken');
+const { extractToken } = require('../middleware/authMiddleware');
 const { AppError } = require('../middleware/errorMiddleware');
 
 async function register(req, res, next) {
@@ -23,7 +25,7 @@ async function register(req, res, next) {
       organization: organization ? String(organization).trim() : '',
     });
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, { tokenVersion: user.tokenVersion || 0 });
     attachAuthCookie(res, token);
 
     return res.status(201).json({
@@ -51,7 +53,10 @@ async function login(req, res, next) {
       return next(new AppError('Invalid email or password.', 401));
     }
 
-    const token = generateToken(user._id, { rememberMe: Boolean(rememberMe) });
+    const token = generateToken(user._id, {
+      rememberMe: Boolean(rememberMe),
+      tokenVersion: user.tokenVersion || 0,
+    });
     attachAuthCookie(res, token, Boolean(rememberMe));
 
     return res.status(200).json({
@@ -71,12 +76,27 @@ async function getMe(req, res) {
   });
 }
 
-async function logout(req, res) {
-  clearAuthCookie(res);
-  return res.status(200).json({
-    success: true,
-    message: 'Logged out successfully.',
-  });
+async function logout(req, res, next) {
+  try {
+    const token = extractToken(req);
+    if (token) {
+      try {
+        const decoded = verifyToken(token);
+        if (decoded?.id) {
+          await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
+        }
+      } catch {
+        // Token already invalid/expired; still clear cookie cleanly
+      }
+    }
+    clearAuthCookie(res);
+    return res.status(200).json({
+      success: true,
+      message: 'Logged out successfully.',
+    });
+  } catch (err) {
+    return next(err);
+  }
 }
 
 async function changePassword(req, res, next) {
@@ -94,11 +114,18 @@ async function changePassword(req, res, next) {
     }
 
     user.password = newPassword;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    user.passwordChangedAt = new Date();
     await user.save();
+
+    // Rotate session token so all previously issued tokens are revoked
+    const freshToken = generateToken(user._id, { tokenVersion: user.tokenVersion });
+    attachAuthCookie(res, freshToken);
 
     return res.status(200).json({
       success: true,
       message: 'Password updated successfully.',
+      token: freshToken,
     });
   } catch (err) {
     return next(err);

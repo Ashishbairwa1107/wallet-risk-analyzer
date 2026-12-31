@@ -11,6 +11,7 @@ const NOTIFICATION_TYPES = [
   'contract_report_generated',
   'xai_explanation_generated',
   'relationship_alert',
+  'investigation_updated',
 ];
 
 const notificationSchema = new mongoose.Schema(
@@ -79,6 +80,17 @@ const notificationSchema = new mongoose.Schema(
       ref: 'WalletRelationshipAnalysis',
       default: undefined,
     },
+    caseId: {
+      type: String,
+      uppercase: true,
+      trim: true,
+      default: undefined,
+    },
+    investigationCaseId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'InvestigationCase',
+      default: undefined,
+    },
     metadata: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
@@ -118,6 +130,10 @@ notificationSchema.methods.toClientJSON = function toClientJSON() {
     contractAddress: this.contractAddress || undefined,
     contractAnalysisId: this.contractAnalysisId ? this.contractAnalysisId.toString() : undefined,
     reportId: this.reportId ? this.reportId.toString() : undefined,
+    caseId: this.caseId || undefined,
+    investigationCaseId: this.investigationCaseId
+      ? this.investigationCaseId.toString()
+      : undefined,
     relationshipAnalysisId: this.relationshipAnalysisId
       ? this.relationshipAnalysisId.toString()
       : undefined,

@@ -399,7 +399,7 @@ export function BehavioralTimeline({
 
           {dataSource === 'backend' && /^[a-fA-F0-9]{24}$/.test(analysisId) && (
             <Link
-              to={`/ai-investigation-assistant?analysisId=${encodeURIComponent(analysisId)}&wallet=${encodeURIComponent(walletAddress)}&chain=${chain}&source=behavioral_timeline`}
+              to={`/ai-investigation-assistant?analysisId=${encodeURIComponent(analysisId)}${walletAddress ? `&wallet=${encodeURIComponent(walletAddress)}` : ''}&chain=${chain}&source=behavioral_timeline`}
               className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1.5 text-[11px] font-bold text-slate-950 transition hover:bg-amber-300"
             >
               <Sparkles className="h-3 w-3" />

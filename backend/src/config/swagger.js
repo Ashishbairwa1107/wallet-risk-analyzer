@@ -12,8 +12,8 @@ const options = {
     },
     servers: [
       {
-        url: `http://localhost:${env.PORT}`,
-        description: 'Local Development Server',
+        url: env.BACKEND_PUBLIC_URL || '/',
+        description: env.BACKEND_PUBLIC_URL ? 'Configured Backend Server' : 'Current Origin',
       },
     ],
     components: {

@@ -176,7 +176,7 @@ async function resolveEvidenceReference(ev, caseDoc, userId) {
         return { ...base, referenceStatus: 'unavailable', unavailableReason: 'Invalid trace reference ID.' };
       }
       const doc = await FundFlowTrace.findOne({ _id: ev.referenceId, userId })
-        .select('sourceWallet destinationWallet blockchain paths nodes edges generatedAt')
+        .select('mode title sourceWallet destinationWallet blockchain paths nodes edges linkedCaseIds generatedAt')
         .lean();
       if (!doc) {
         return {
@@ -185,19 +185,25 @@ async function resolveEvidenceReference(ev, caseDoc, userId) {
           unavailableReason: 'Referenced fund flow trace was deleted or is unavailable.',
         };
       }
+      const isMultiHop = doc.mode === 'multi_hop_investigation';
       return {
         ...base,
         referenceStatus: 'available',
         summary: {
+          mode: doc.mode || 'trace',
+          title: doc.title || null,
           sourceWallet: doc.sourceWallet,
           destinationWallet: doc.destinationWallet || null,
           blockchain: doc.blockchain,
           pathCount: Array.isArray(doc.paths) ? doc.paths.length : 0,
           nodeCount: Array.isArray(doc.nodes) ? doc.nodes.length : 0,
           edgeCount: Array.isArray(doc.edges) ? doc.edges.length : 0,
+          linkedCaseIds: Array.isArray(doc.linkedCaseIds) ? doc.linkedCaseIds : [],
           generatedAt: new Date(doc.generatedAt).toISOString(),
         },
-        targetRoute: `/fund-flow/${doc._id.toString()}`,
+        targetRoute: isMultiHop
+          ? `/multi-hop-investigation/${doc._id.toString()}`
+          : `/fund-flow/${doc._id.toString()}`,
       };
     }
 
@@ -509,12 +515,12 @@ async function enrichCaseDocument(caseDoc, userId) {
     addedAt: t.addedAt ? new Date(t.addedAt).toISOString() : null,
   }));
 
-  // 3. Enrich Fund Flow References
+  // 3. Enrich Fund Flow & Multi-Hop Investigation References
   const ffRefs = doc.fundFlowReferences || [];
   const ffIds = ffRefs.map((r) => r.traceId).filter(Boolean);
   const ffDocs = ffIds.length
     ? await FundFlowTrace.find({ _id: { $in: ffIds }, userId: userObjId })
-        .select('sourceWallet destinationWallet blockchain filters nodes edges paths unusualMovements dataCoverage generatedAt')
+        .select('mode title linkedCaseIds sharedIntermediaries investigationSummary status sourceWallet destinationWallet blockchain filters nodes edges paths unusualMovements dataCoverage generatedAt')
         .lean()
     : [];
   const ffMap = new Map(ffDocs.map((d) => [d._id.toString(), d]));
@@ -534,22 +540,50 @@ async function enrichCaseDocument(caseDoc, userId) {
     }
 
     const intermediateWallets = (trace.nodes || [])
-      .filter((n) => n.role === 'intermediate')
+      .filter((n) => ['intermediate', 'intermediary', 'shared_intermediary'].includes(n.role))
       .map((n) => n.address);
     const linkedWallets = (trace.nodes || []).map((n) => n.address);
-    const txReferences = (trace.edges || [])
-      .map((e) => e.txHash)
-      .filter(Boolean)
-      .slice(0, 25);
+
+    // Collect unique tx hashes from both aggregated edge.transactions[] and single edge.txHash
+    const txHashSet = new Set();
+    let totalObservedTxCount = 0;
+    for (const e of trace.edges || []) {
+      if (Array.isArray(e.transactions) && e.transactions.length > 0) {
+        totalObservedTxCount += e.transactions.length;
+        for (const t of e.transactions) {
+          const h = t?.txHash || t?.hash || t?.transactionHash;
+          if (h) txHashSet.add(String(h).toLowerCase());
+        }
+      } else {
+        totalObservedTxCount += Number(e.txCount || 1);
+        if (e.txHash) txHashSet.add(String(e.txHash).toLowerCase());
+      }
+    }
+    const txReferences = Array.from(txHashSet).slice(0, 50);
 
     const maxPathHops = (trace.paths || []).reduce(
-      (max, p) => Math.max(max, Number(p.totalHops || 0)),
+      (max, p) => Math.max(max, Number(p.totalHops || p.hopCount || 0)),
       trace.filters?.maxHops || 0
     );
+
+    const isMultiHop = trace.mode === 'multi_hop_investigation';
 
     return {
       id: ref._id.toString(),
       traceId: trace._id.toString(),
+      mode: trace.mode || 'trace',
+      title: trace.title || null,
+      status: trace.status || 'completed',
+      targetRoute: isMultiHop
+        ? `/multi-hop-investigation/${trace._id.toString()}`
+        : `/fund-flow/${trace._id.toString()}`,
+      sharedIntermediaryCount: Array.isArray(trace.sharedIntermediaries)
+        ? trace.sharedIntermediaries.length
+        : 0,
+      sharedIntermediaries: Array.isArray(trace.sharedIntermediaries)
+        ? trace.sharedIntermediaries.slice(0, 10)
+        : [],
+      linkedCaseIds: Array.isArray(trace.linkedCaseIds) ? trace.linkedCaseIds : [],
       notes: ref.notes || '',
       addedAt: ref.addedAt ? new Date(ref.addedAt).toISOString() : null,
       referenceAvailable: true,
@@ -560,7 +594,8 @@ async function enrichCaseDocument(caseDoc, userId) {
       configuredMaxHops: trace.filters?.maxHops || null,
       intermediateWallets,
       intermediateWalletCount: intermediateWallets.length,
-      transactionCount: Array.isArray(trace.edges) ? trace.edges.length : 0,
+      transactionCount: txHashSet.size > 0 ? txHashSet.size : totalObservedTxCount,
+      edgeCount: Array.isArray(trace.edges) ? trace.edges.length : 0,
       nodeCount: Array.isArray(trace.nodes) ? trace.nodes.length : 0,
       pathCount: Array.isArray(trace.paths) ? trace.paths.length : 0,
       linkedWallets,
@@ -1641,6 +1676,12 @@ async function attachFundFlowToCase(caseIdParam, user, payload) {
   await caseDoc.save();
   const addedRef = caseDoc.fundFlowReferences[caseDoc.fundFlowReferences.length - 1];
 
+  // Keep two-way linkedCaseIds synchronized on the referenced FundFlowTrace / multi-hop investigation
+  await FundFlowTrace.updateOne(
+    { _id: trace._id, userId: user._id },
+    { $addToSet: { linkedCaseIds: caseDoc.caseId } }
+  ).catch(() => {});
+
   await recordActivity({
     caseDoc,
     user,
@@ -1650,6 +1691,21 @@ async function attachFundFlowToCase(caseIdParam, user, payload) {
     relatedEntityId: addedRef._id.toString(),
     metadata: { traceId, sourceWallet: trace.sourceWallet, blockchain: trace.blockchain },
   });
+
+  try {
+    const { notifyInvestigationUpdated } = require('./notificationService');
+    await notifyInvestigationUpdated({
+      userId: user._id,
+      caseDoc,
+      actionTitle: 'Investigation Case Updated',
+      actionMessage: `Linked fund flow / multi-hop analysis to case ${caseDoc.caseId}.`,
+      eventKey: `ff:${traceId}`,
+    });
+  } catch (notifErr) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[Notification Error] Investigation update notification failed:', notifErr.message);
+    }
+  }
 
   return enrichCaseDocument(caseDoc, user._id);
 }
@@ -1668,6 +1724,11 @@ async function removeFundFlowFromCase(caseIdParam, user, refId) {
   const traceId = target.traceId.toString();
   target.deleteOne();
   await caseDoc.save();
+
+  await FundFlowTrace.updateOne(
+    { _id: traceId, userId: user._id },
+    { $pull: { linkedCaseIds: caseDoc.caseId } }
+  ).catch(() => {});
 
   await recordActivity({
     caseDoc,
@@ -1729,6 +1790,21 @@ async function attachRelationshipToCase(caseIdParam, user, payload) {
       blockchain: relDoc.blockchain,
     },
   });
+
+  try {
+    const { notifyInvestigationUpdated } = require('./notificationService');
+    await notifyInvestigationUpdated({
+      userId: user._id,
+      caseDoc,
+      actionTitle: 'Investigation Case Updated',
+      actionMessage: `Linked wallet relationship analysis to case ${caseDoc.caseId}.`,
+      eventKey: `rel:${relId}`,
+    });
+  } catch (notifErr) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('[Notification Error] Investigation update notification failed:', notifErr.message);
+    }
+  }
 
   return enrichCaseDocument(caseDoc, user._id);
 }

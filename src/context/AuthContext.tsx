@@ -1,7 +1,14 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { UserProfile } from '@/types/wallet';
-import { isApiConfigured } from '@/services/api';
-import { loginUser, LoginPayload, registerUser, RegisterPayload } from '@/services/authService';
+import { ApiError, isApiConfigured, UNAUTHORIZED_EVENT } from '@/services/api';
+import {
+  fetchCurrentUser,
+  loginUser,
+  LoginPayload,
+  logoutUser,
+  registerUser,
+  RegisterPayload,
+} from '@/services/authService';
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -84,13 +91,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsDemoSession(true);
   };
 
-  const logout = () => {
+  const clearLocalSession = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.setItem(DEMO_SESSION_KEY, 'false');
     setUser(null);
     setIsAuthenticated(false);
     setIsDemoSession(false);
+  }, []);
+
+  // Verify existing JWT session against backend on startup
+  useEffect(() => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!isApiConfigured() || !token) return;
+
+    let active = true;
+    fetchCurrentUser()
+      .then((profile) => {
+        if (!active) return;
+        localStorage.setItem(USER_KEY, JSON.stringify(profile));
+        setUser(profile);
+        setIsAuthenticated(true);
+        setIsDemoSession(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          clearLocalSession();
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [clearLocalSession]);
+
+  // Clear local session when any authenticated API call returns 401
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearLocalSession();
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => {
+      window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    };
+  }, [clearLocalSession]);
+
+  const logout = () => {
+    const hadToken = Boolean(localStorage.getItem(TOKEN_KEY));
+    if (hadToken && isApiConfigured()) {
+      logoutUser().catch(() => {
+        // Server revocation best-effort; local credentials cleared below
+      });
+    }
+    clearLocalSession();
   };
 
   const updateProfileLocally = (updates: Partial<UserProfile>) => {

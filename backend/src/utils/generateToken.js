@@ -9,11 +9,15 @@ function getJwtSecret() {
 }
 
 /**
- * Sign a JWT access token for a user ID.
+ * Sign a JWT access token for a user ID with optional tokenVersion claim for revocation.
  */
 function generateToken(userId, options = {}) {
   const expiresIn = options.rememberMe ? '7d' : env.JWT_EXPIRES_IN;
-  return jwt.sign({ id: userId.toString() }, getJwtSecret(), {
+  const payload = {
+    id: userId.toString(),
+    tv: Number.isInteger(options.tokenVersion) ? options.tokenVersion : 0,
+  };
+  return jwt.sign(payload, getJwtSecret(), {
     expiresIn,
   });
 }

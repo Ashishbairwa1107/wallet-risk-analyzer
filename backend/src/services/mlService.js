@@ -7,6 +7,14 @@ function logMlDiagnostic(level, message, meta = {}) {
   logger(`[MLService] ${message}`, meta);
 }
 
+function buildMlHeaders(extra = {}) {
+  const headers = { ...extra };
+  if (env.ML_INTERNAL_API_KEY) {
+    headers['X-ML-Internal-Key'] = env.ML_INTERNAL_API_KEY;
+  }
+  return headers;
+}
+
 function toFiniteNonNegative(value, fallback = 0) {
   const num = Number(value);
   if (!Number.isFinite(num) || num < 0) return fallback;
@@ -119,7 +127,7 @@ async function predictWalletRisk(walletFeatures, blockchain = 'ethereum', graphE
       requestBody,
       {
         timeout: env.ML_SERVICE_TIMEOUT_MS,
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildMlHeaders({ 'Content-Type': 'application/json' }),
       }
     );
 
@@ -258,7 +266,7 @@ async function analyzeContractWithMl({
       },
       {
         timeout: env.ML_SERVICE_TIMEOUT_MS,
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildMlHeaders({ 'Content-Type': 'application/json' }),
       }
     );
 
@@ -319,7 +327,7 @@ async function explainWalletWithMl({
       },
       {
         timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 10000),
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildMlHeaders({ 'Content-Type': 'application/json' }),
       }
     );
 
@@ -407,6 +415,7 @@ async function getGlobalMlImportance(modelScope = 'ethereum_wallet') {
   try {
     const response = await axios.get(`${env.ML_SERVICE_URL}/ml/global-importance`, {
       params: { model_scope: modelScope },
+      headers: buildMlHeaders(),
       timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 5000),
     });
     const d = response.data || {};
@@ -475,7 +484,7 @@ async function detectBehavioralAnomaliesWithMl({
       },
       {
         timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 8000),
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildMlHeaders({ 'Content-Type': 'application/json' }),
       }
     );
     return response.data || { status: 'unavailable', anomalies: [] };
@@ -503,6 +512,7 @@ async function proxyMlGet(endpointPath, params = {}) {
   try {
     const response = await axios.get(`${env.ML_SERVICE_URL}${endpointPath}`, {
       params,
+      headers: buildMlHeaders(),
       timeout: Math.max(env.ML_SERVICE_TIMEOUT_MS, 8000),
     });
     return { ok: true, status: response.status, data: response.data };
@@ -562,7 +572,7 @@ async function triggerMlTraining(payload) {
     };
   }
   try {
-    const headers = { 'Content-Type': 'application/json' };
+    const headers = buildMlHeaders({ 'Content-Type': 'application/json' });
     if (env.ML_ADMIN_API_KEY) {
       headers['X-ML-Admin-Key'] = env.ML_ADMIN_API_KEY;
     }
