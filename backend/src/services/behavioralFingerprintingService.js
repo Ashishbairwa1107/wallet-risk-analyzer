@@ -2377,6 +2377,63 @@ async function generateFingerprint({
   };
 }
 
+function sanitizeFingerprintDoc(doc) {
+  if (!doc || typeof doc !== 'object') return null;
+  const availableAssets = Array.isArray(doc.availableAssets) ? doc.availableAssets : [];
+  const rawSummary = doc.deviationSummary && typeof doc.deviationSummary === 'object' ? doc.deviationSummary : {};
+  return {
+    ...doc,
+    totalTransactions: Number.isFinite(Number(doc.totalTransactions)) ? Number(doc.totalTransactions) : 0,
+    rawTransactionsScanned: Number.isFinite(Number(doc.rawTransactionsScanned)) ? Number(doc.rawTransactionsScanned) : 0,
+    duplicateTransactionsRemoved: Number.isFinite(Number(doc.duplicateTransactionsRemoved))
+      ? Number(doc.duplicateTransactionsRemoved)
+      : 0,
+    availableAssets,
+    deviationSummary: {
+      totalDeviations: Number.isFinite(Number(rawSummary.totalDeviations)) ? Number(rawSummary.totalDeviations) : 0,
+      highOrCritical: Number.isFinite(Number(rawSummary.highOrCritical)) ? Number(rawSummary.highOrCritical) : 0,
+      categories: Array.isArray(rawSummary.categories) ? rawSummary.categories : [],
+      status: rawSummary.status || 'no_changes_detected',
+    },
+    dataCoverage: doc.dataCoverage && typeof doc.dataCoverage === 'object'
+      ? {
+          ...doc.dataCoverage,
+          availableMetrics: Array.isArray(doc.dataCoverage.availableMetrics) ? doc.dataCoverage.availableMetrics : [],
+          missingMetrics: Array.isArray(doc.dataCoverage.missingMetrics) ? doc.dataCoverage.missingMetrics : [],
+        }
+      : {
+          status: 'insufficient',
+          message: 'Data coverage metadata unavailable.',
+          totalTransactions: 0,
+          validTimestampCount: 0,
+          missingTimestampCount: 0,
+          validValueCount: 0,
+          missingValueCount: 0,
+          duplicateTransactionsRemoved: 0,
+          truncated: false,
+          availableMetrics: [],
+          missingMetrics: [],
+        },
+  };
+}
+
+function sanitizeDeviationDoc(doc) {
+  if (!doc || typeof doc !== 'object') return null;
+  return {
+    ...doc,
+    supportingTransactionIds: Array.isArray(doc.supportingTransactionIds) ? doc.supportingTransactionIds : [],
+    supportingTxHashes: Array.isArray(doc.supportingTxHashes) ? doc.supportingTxHashes : [],
+    statisticalDetails:
+      doc.statisticalDetails && typeof doc.statisticalDetails === 'object' ? doc.statisticalDetails : {},
+  };
+}
+
+function safeTimestampMs(value) {
+  if (!value) return 0;
+  const ms = value instanceof Date ? value.getTime() : Date.parse(String(value));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 async function getFingerprint({ userId, walletAddress, blockchain = 'ethereum', version = null }) {
   const { walletLower, chain } = validateAddressAndChain(walletAddress, blockchain);
   const query = { userId, walletAddress: walletLower, blockchain: chain };
@@ -2413,17 +2470,20 @@ async function getFingerprint({ userId, walletAddress, blockchain = 'ethereum', 
     .lean();
 
   const SEVERITY_RANK = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
-  const deviations = rawDeviations.sort((a, b) => {
-    const diff = (SEVERITY_RANK[b.severity] ?? -1) - (SEVERITY_RANK[a.severity] ?? -1);
-    if (diff !== 0) return diff;
-    return new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime();
-  });
+  const deviations = (Array.isArray(rawDeviations) ? rawDeviations : [])
+    .map(sanitizeDeviationDoc)
+    .filter(Boolean)
+    .sort((a, b) => {
+      const diff = (SEVERITY_RANK[b.severity] ?? -1) - (SEVERITY_RANK[a.severity] ?? -1);
+      if (diff !== 0) return diff;
+      return safeTimestampMs(b.detectedAt) - safeTimestampMs(a.detectedAt);
+    });
 
   return {
     found: true,
     walletAddress: walletLower,
     blockchain: chain,
-    fingerprint: doc,
+    fingerprint: sanitizeFingerprintDoc(doc),
     deviations,
   };
 }
@@ -2442,7 +2502,10 @@ async function getFingerprintById({ userId, id }) {
   const deviations = await BehavioralDeviation.find({ userId, fingerprintId: doc._id })
     .sort({ detectedAt: -1 })
     .lean();
-  return { fingerprint: doc, deviations };
+  return {
+    fingerprint: sanitizeFingerprintDoc(doc),
+    deviations: (Array.isArray(deviations) ? deviations : []).map(sanitizeDeviationDoc).filter(Boolean),
+  };
 }
 
 async function compareBehavior({
@@ -2578,7 +2641,7 @@ async function getDeviations({
     page: safePage,
     limit: safeLimit,
     totalPages: Math.max(1, Math.ceil(total / safeLimit)),
-    items,
+    items: (Array.isArray(items) ? items : []).map(sanitizeDeviationDoc).filter(Boolean),
   };
 }
 
@@ -2663,38 +2726,60 @@ async function getFingerprintHistory({ userId, walletAddress, blockchain = 'ethe
     page: safePage,
     limit: safeLimit,
     totalPages: Math.max(1, Math.ceil(total / safeLimit)),
-    items,
+    items: Array.isArray(items) ? items.map(sanitizeFingerprintDoc).filter(Boolean) : [],
   };
 }
 
-async function listUserFingerprints({ userId, blockchain = null, limit = 40 }) {
+async function listUserFingerprints({ userId, blockchain = null, page = 1, limit = 40 }) {
+  const safePage = Math.max(Number.parseInt(page, 10) || 1, 1);
   const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 40, 1), 100);
   const query = { userId, isLatest: true };
-  if (blockchain && SUPPORTED_CHAINS.includes(String(blockchain).toLowerCase())) {
-    query.blockchain = String(blockchain).toLowerCase();
+  if (blockchain !== null && blockchain !== undefined && String(blockchain).trim() !== '') {
+    const chain = String(blockchain).trim().toLowerCase();
+    if (!SUPPORTED_CHAINS.includes(chain)) {
+      throw new AppError(`Unsupported blockchain network "${chain}". Supported: ${SUPPORTED_CHAINS.join(', ')}`, 400);
+    }
+    query.blockchain = chain;
   }
 
-  const items = await WalletBehavioralFingerprint.find(query)
-    .select(
-      'walletAddress blockchain fingerprintVersion totalTransactions primaryAsset deviationScore deviationSummary dataCoverage generatedAt lastComparedAt'
-    )
-    .sort({ generatedAt: -1 })
-    .limit(safeLimit)
-    .lean();
+  const [total, items] = await Promise.all([
+    WalletBehavioralFingerprint.countDocuments(query),
+    WalletBehavioralFingerprint.find(query)
+      .select(
+        'walletAddress blockchain fingerprintVersion totalTransactions primaryAsset baselineStartDate baselineEndDate firstObservedTxDate latestObservedTxDate deviationScore deviationSummary dataCoverage generatedAt lastComparedAt'
+      )
+      .sort({ generatedAt: -1 })
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
+      .lean(),
+  ]);
 
-  return { items };
+  return {
+    total,
+    page: safePage,
+    limit: safeLimit,
+    totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    items: Array.isArray(items) ? items.map(sanitizeFingerprintDoc).filter(Boolean) : [],
+  };
 }
 
 async function listUserDeviationsSummary({ userId, limit = 25 }) {
   const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 25, 1), 100);
-  const items = await BehavioralDeviation.find({ userId })
-    .select(
-      'detectionId walletAddress blockchain fingerprintVersion category title severity methodology detectedAt comparisonPeriod'
-    )
-    .sort({ detectedAt: -1 })
-    .limit(safeLimit)
-    .lean();
-  return { items };
+  const query = { userId };
+  const [total, items] = await Promise.all([
+    BehavioralDeviation.countDocuments(query),
+    BehavioralDeviation.find(query)
+      .select(
+        'detectionId walletAddress blockchain fingerprintVersion category title severity methodology detectedAt comparisonPeriod supportingTxHashes'
+      )
+      .sort({ detectedAt: -1 })
+      .limit(safeLimit)
+      .lean(),
+  ]);
+  return {
+    total,
+    items: Array.isArray(items) ? items.map(sanitizeDeviationDoc).filter(Boolean) : [],
+  };
 }
 
 module.exports = {

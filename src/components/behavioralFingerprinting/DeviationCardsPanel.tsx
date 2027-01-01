@@ -58,7 +58,9 @@ export function DeviationCardsPanel({
     });
   };
 
-  if (deviations.length === 0) {
+  const safeDeviations = Array.isArray(deviations) ? deviations : [];
+
+  if (safeDeviations.length === 0) {
     return (
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 text-center dark:border-emerald-500/30 dark:bg-emerald-950/20">
         <p className="text-sm font-bold text-emerald-900 dark:text-emerald-300">
@@ -73,10 +75,11 @@ export function DeviationCardsPanel({
 
   return (
     <div className="space-y-3">
-      {deviations.map((dev) => {
+      {safeDeviations.map((dev) => {
         const isOpen = expandedIds.has(dev.detectionId);
         const methodInfo = METHOD_META[dev.methodology] || METHOD_META.rule_based;
         const MethodIcon = methodInfo.icon;
+        const supportingHashes = Array.isArray(dev.supportingTxHashes) ? dev.supportingTxHashes : [];
 
         return (
           <div
@@ -139,7 +142,7 @@ export function DeviationCardsPanel({
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Supporting transactions: <strong>{dev.supportingTxHashes.length}</strong> · Investigation signal only (not proof of fraud)
+                    Supporting transactions: <strong>{supportingHashes.length}</strong> · Investigation signal only (not proof of fraud)
                   </span>
                   <div className="flex flex-wrap gap-2">
                     <button

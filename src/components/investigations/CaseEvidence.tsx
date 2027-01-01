@@ -92,7 +92,7 @@ export function CaseEvidence({
       if (!active) return;
 
       const walletOpts: PickableOption[] =
-        walletHist.status === 'fulfilled'
+        walletHist.status === 'fulfilled' && Array.isArray(walletHist.value)
           ? walletHist.value.map((w) => ({
               referenceId: w.analysisId,
               label: `${shortenAddress(w.walletAddress)} (${w.chain.toUpperCase()}) — Score ${w.riskScore} (${w.riskCategory})`,
@@ -102,7 +102,7 @@ export function CaseEvidence({
           : [];
 
       const ffOpts: PickableOption[] =
-        ffHist.status === 'fulfilled'
+        ffHist.status === 'fulfilled' && Array.isArray(ffHist.value)
           ? ffHist.value.map((f) => ({
               referenceId: f.traceId,
               label: `${shortenAddress(f.sourceWallet)} (${f.blockchain.toUpperCase()}, ${f.pathCount} paths)`,
@@ -112,7 +112,7 @@ export function CaseEvidence({
           : [];
 
       const relOpts: PickableOption[] =
-        relHist.status === 'fulfilled'
+        relHist.status === 'fulfilled' && Array.isArray(relHist.value?.items)
           ? relHist.value.items.map((r) => ({
               referenceId: r.analysisId,
               label: `${shortenAddress(r.rootWalletAddress)} (${r.blockchain.toUpperCase()}, depth ${r.analysisDepth})`,
@@ -122,7 +122,7 @@ export function CaseEvidence({
           : [];
 
       const scOpts: PickableOption[] =
-        scHist.status === 'fulfilled'
+        scHist.status === 'fulfilled' && Array.isArray(scHist.value)
           ? scHist.value.map((c) => ({
               referenceId: c.analysisId,
               label: `${c.contractName || shortenAddress(c.normalizedAddress)} (${c.riskScore}/100)`,
@@ -132,7 +132,7 @@ export function CaseEvidence({
           : [];
 
       const xaiOpts: PickableOption[] =
-        xaiHist.status === 'fulfilled'
+        xaiHist.status === 'fulfilled' && Array.isArray(xaiHist.value)
           ? xaiHist.value.map((x) => ({
               referenceId: x.explanationId,
               label: `${shortenAddress(x.walletAddress)} — ${x.explanationMethod} (${x.riskCategory})`,
@@ -141,22 +141,26 @@ export function CaseEvidence({
             }))
           : [];
 
-      const txOpts: PickableOption[] = caseData.transactions.map((t) => ({
-        referenceId: t.id,
-        label: `${shortenAddress(t.transactionHash, 10, 8)} (${t.blockchain.toUpperCase()})`,
-        defaultTitle: `Transaction Reference: ${shortenAddress(t.transactionHash, 8, 6)}`,
-        sourceModule: 'Transaction Evidence',
-      }));
+      const txOpts: PickableOption[] = Array.isArray(caseData.transactions)
+        ? caseData.transactions.map((t) => ({
+            referenceId: t.id,
+            label: `${shortenAddress(t.transactionHash, 10, 8)} (${t.blockchain.toUpperCase()})`,
+            defaultTitle: `Transaction Reference: ${shortenAddress(t.transactionHash, 8, 6)}`,
+            sourceModule: 'Transaction Evidence',
+          }))
+        : [];
 
-      const noteOpts: PickableOption[] = caseData.notes.map((n) => ({
-        referenceId: n.id,
-        label: `${n.noteId} [${n.category}]`,
-        defaultTitle: `Investigation Note ${n.noteId}: ${n.category}`,
-        sourceModule: 'Investigation Notes',
-      }));
+      const noteOpts: PickableOption[] = Array.isArray(caseData.notes)
+        ? caseData.notes.map((n) => ({
+            referenceId: n.id,
+            label: `${n.noteId} [${n.category}]`,
+            defaultTitle: `Investigation Note ${n.noteId}: ${n.category}`,
+            sourceModule: 'Investigation Notes',
+          }))
+        : [];
 
       const fpOpts: PickableOption[] =
-        fpHist.status === 'fulfilled'
+        fpHist.status === 'fulfilled' && Array.isArray(fpHist.value?.items)
           ? fpHist.value.items.map((fp) => ({
               referenceId: fp._id,
               label: `${shortenAddress(fp.walletAddress)} (${fp.blockchain.toUpperCase()}) — v${fp.fingerprintVersion}, ${fp.totalTransactions} txs`,
@@ -166,7 +170,7 @@ export function CaseEvidence({
           : [];
 
       const devOpts: PickableOption[] =
-        devHist.status === 'fulfilled'
+        devHist.status === 'fulfilled' && Array.isArray(devHist.value?.items)
           ? devHist.value.items.map((d) => ({
               referenceId: d.detectionId,
               label: `${d.detectionId} — ${d.title} (${d.severity.toUpperCase()})`,

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { GlobalSearch } from '@/components/search/GlobalSearch';
 import { NotificationDropdown } from '@/components/notifications/NotificationDropdown';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { useAuth } from '@/context/AuthContext';
 
 interface DashboardLayoutProps {
@@ -17,6 +18,7 @@ export function DashboardLayout({ title, subtitle, children }: DashboardLayoutPr
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, isDemoSession } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const displayName = user?.fullName ?? 'Guest Researcher';
   const initials = displayName
@@ -86,7 +88,11 @@ export function DashboardLayout({ title, subtitle, children }: DashboardLayoutPr
         </header>
 
         {/* Main Content */}
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+          <ErrorBoundary moduleName={title} resetKey={location.pathname} compact>
+            {children}
+          </ErrorBoundary>
+        </main>
       </div>
     </div>
   );

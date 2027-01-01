@@ -400,4 +400,131 @@ describe('Wallet Behavioral Fingerprinting API & Analytics Engine', () => {
     expect(lowDataScore.score).toBeNull();
     expect(lowDataScore.label).toBe('Insufficient Data');
   });
+
+  it('returns consistent paginated empty and populated lists from GET /api/behavioral-fingerprinting', async () => {
+    const { user, token } = await createUser('list@example.com');
+    const { token: otherToken } = await createUser('other-list@example.com');
+
+    // Empty database state for authenticated user
+    const emptyRes = await request(app)
+      .get('/api/behavioral-fingerprinting')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ page: 1, limit: 12 });
+
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.body.success).toBe(true);
+    expect(Array.isArray(emptyRes.body.items)).toBe(true);
+    expect(emptyRes.body.items).toHaveLength(0);
+    expect(emptyRes.body.total).toBe(0);
+    expect(emptyRes.body.page).toBe(1);
+    expect(emptyRes.body.limit).toBe(12);
+    expect(emptyRes.body.totalPages).toBe(1);
+    expect(emptyRes.headers['x-total-count']).toBe('0');
+
+    // Seed wallet & generate fingerprint
+    await seedWalletWithShift(user._id);
+    await request(app)
+      .post(`/api/behavioral-fingerprinting/${WALLET_A}/generate`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ blockchain: 'ethereum', period: '7d' });
+
+    const populatedRes = await request(app)
+      .get('/api/behavioral-fingerprinting')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ page: 1, limit: 12 });
+
+    expect(populatedRes.status).toBe(200);
+    expect(populatedRes.body.success).toBe(true);
+    expect(populatedRes.body.total).toBe(1);
+    expect(populatedRes.body.items).toHaveLength(1);
+    expect(populatedRes.body.items[0].walletAddress).toBe(WALLET_A);
+    expect(populatedRes.body.items[0].fingerprintVersion).toBe(1);
+    expect(populatedRes.headers['x-total-count']).toBe('1');
+
+    // Another authenticated user must not see the first user's records
+    const otherRes = await request(app)
+      .get('/api/behavioral-fingerprinting')
+      .set('Authorization', `Bearer ${otherToken}`);
+    expect(otherRes.status).toBe(200);
+    expect(otherRes.body.items).toHaveLength(0);
+    expect(otherRes.body.total).toBe(0);
+
+    // Unauthenticated access returns 401
+    const unauthRes = await request(app).get('/api/behavioral-fingerprinting');
+    expect(unauthRes.status).toBe(401);
+  });
+
+  it('handles zero transactions, missing wallet records, and invalid blockchain params cleanly', async () => {
+    const { token } = await createUser('nodata@example.com');
+
+    // Missing wallet fingerprint record
+    const missingRes = await request(app)
+      .get(`/api/behavioral-fingerprinting/${WALLET_A}`)
+      .set('Authorization', `Bearer ${token}`)
+      .query({ blockchain: 'ethereum' });
+    expect(missingRes.status).toBe(200);
+    expect(missingRes.body.success).toBe(true);
+    expect(missingRes.body.found).toBe(false);
+    expect(missingRes.body.fingerprint).toBeNull();
+    expect(missingRes.body.deviations).toEqual([]);
+
+    // Generation with zero stored transactions
+    const zeroGenRes = await request(app)
+      .post(`/api/behavioral-fingerprinting/${WALLET_A}/generate`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ blockchain: 'ethereum' });
+    expect(zeroGenRes.status).toBe(200);
+    expect(zeroGenRes.body.success).toBe(true);
+    expect(zeroGenRes.body.status).toBe('no_data');
+    expect(zeroGenRes.body.fingerprint).toBeNull();
+    expect(zeroGenRes.body.deviations).toEqual([]);
+
+    // Invalid blockchain network rejected with 400
+    const badChainRes = await request(app)
+      .get('/api/behavioral-fingerprinting')
+      .set('Authorization', `Bearer ${token}`)
+      .query({ blockchain: 'solana_invalid' });
+    expect(badChainRes.status).toBe(400);
+  });
+
+  it('tolerates malformed optional fields in stored fingerprint and deviation documents', async () => {
+    const { user, token } = await createUser('malformed@example.com');
+    const fp = await WalletBehavioralFingerprint.create({
+      userId: user._id,
+      walletAddress: WALLET_A,
+      blockchain: 'ethereum',
+      fingerprintVersion: 1,
+      isLatest: true,
+      contentHash: 'abc123',
+      totalTransactions: 10,
+      availableAssets: null,
+      deviationSummary: { totalDeviations: 1, highOrCritical: 0, status: 'ok' },
+      dataCoverage: { status: 'partial', message: 'Partial record' },
+    });
+    await BehavioralDeviation.create({
+      detectionId: 'DEV-MALFORMED1',
+      userId: user._id,
+      fingerprintId: fp._id,
+      walletAddress: WALLET_A,
+      blockchain: 'ethereum',
+      fingerprintVersion: 1,
+      category: 'frequency_increase',
+      title: 'Malformed refs test',
+      methodology: 'rule_based',
+      severity: 'medium',
+      explanation: 'Tests sanitization.',
+      supportingTxHashes: null,
+    });
+
+    const res = await request(app)
+      .get(`/api/behavioral-fingerprinting/${WALLET_A}`)
+      .set('Authorization', `Bearer ${token}`)
+      .query({ blockchain: 'ethereum' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.found).toBe(true);
+    expect(Array.isArray(res.body.fingerprint.availableAssets)).toBe(true);
+    expect(Array.isArray(res.body.deviations)).toBe(true);
+    expect(Array.isArray(res.body.deviations[0].supportingTxHashes)).toBe(true);
+  });
 });

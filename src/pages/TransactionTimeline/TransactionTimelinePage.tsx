@@ -64,6 +64,7 @@ export function TransactionTimelinePage() {
   const { useDemoMode } = useSettings();
 
   const initialAddress = (paramAddress || searchParams.get('address') || '').trim();
+  const initialTxFilter = (searchParams.get('tx') || '').trim();
   const rawChainParam = (searchParams.get('chain') || searchParams.get('blockchain') || 'ethereum')
     .trim()
     .toLowerCase();
@@ -78,8 +79,14 @@ export function TransactionTimelinePage() {
   const [chain, setChain] = useState<BlockchainNetworkId>(initialChain);
   const [activeWallet, setActiveWallet] = useState(initialAddress);
 
-  const [filters, setFilters] = useState<TimelineFilterState>(DEFAULT_FILTERS);
-  const [debouncedFilters, setDebouncedFilters] = useState<TimelineFilterState>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<TimelineFilterState>(() => ({
+    ...DEFAULT_FILTERS,
+    ...(initialTxFilter ? { search: initialTxFilter } : {}),
+  }));
+  const [debouncedFilters, setDebouncedFilters] = useState<TimelineFilterState>(() => ({
+    ...DEFAULT_FILTERS,
+    ...(initialTxFilter ? { search: initialTxFilter } : {}),
+  }));
   const [page, setPage] = useState(1);
 
   const [data, setData] = useState<TransactionTimelineResponse | null>(null);
@@ -459,6 +466,7 @@ export function TransactionTimelinePage() {
             <FingerprintSummaryBadge
               walletAddress={data.walletAddress}
               blockchain={chain}
+              onSelectTxHash={handleSelectTxHash}
             />
 
             <TimelineFilters

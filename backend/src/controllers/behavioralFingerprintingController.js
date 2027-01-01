@@ -21,7 +21,7 @@ async function generateFingerprint(req, res, next) {
       force: Boolean(body.force || query.force === 'true'),
     });
 
-    res.status(result.status === 'no_data' ? 200 : 200).json({
+    res.status(200).json({
       success: true,
       ...result,
     });
@@ -160,8 +160,12 @@ async function listUserFingerprints(req, res, next) {
     const result = await service.listUserFingerprints({
       userId: req.user._id,
       blockchain: req.query.blockchain || req.query.chain || null,
+      page: req.query.page || 1,
       limit: req.query.limit || 40,
     });
+    res.set('X-Total-Count', String(result.total));
+    res.set('X-Page', String(result.page));
+    res.set('X-Limit', String(result.limit));
     res.status(200).json({
       success: true,
       ...result,

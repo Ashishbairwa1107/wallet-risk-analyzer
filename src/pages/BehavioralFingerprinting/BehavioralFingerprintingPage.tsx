@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   BarChart3,
   Briefcase,
+  CalendarClock,
   Clock,
   Coins,
   Fingerprint,
@@ -67,8 +68,10 @@ import {
   AttachToCaseModal,
   CaseAttachPayload,
 } from '@/components/behavioralFingerprinting/AttachToCaseModal';
+import { isApiConfigured } from '@/services/api';
 import {
   compareBehavioralFingerprint,
+  FingerprintListItem,
   generateBehavioralFingerprint,
   getBehavioralCounterparties,
   getBehavioralDeviations,
@@ -159,10 +162,12 @@ export function BehavioralFingerprintingPage() {
   const [freqView, setFreqView] = useState<'daily' | 'weekly' | 'monthly'>('daily');
 
   // Data state
+  const apiConfigured = isApiConfigured();
   const [recentWallets, setRecentWallets] = useState<AnalysisHistoryItem[]>([]);
   const [fingerprintedList, setFingerprintedList] = useState<
-    Array<{ walletAddress: string; blockchain: BlockchainNetworkId; fingerprintVersion: number }>
+    Array<Pick<FingerprintListItem, 'walletAddress' | 'blockchain' | 'fingerprintVersion'>>
   >([]);
+  const [quickPickError, setQuickPickError] = useState<string | null>(null);
   const [fingerprint, setFingerprint] = useState<WalletBehavioralFingerprintRecord | null>(null);
   const [deviations, setDeviations] = useState<BehavioralDeviationRecord[]>([]);
   const [comparison, setComparison] = useState<FingerprintComparisonResponse | null>(null);
@@ -175,11 +180,13 @@ export function BehavioralFingerprintingPage() {
   const [cpTotal, setCpTotal] = useState(0);
   const [cpItems, setCpItems] = useState<CounterpartyRecord[]>([]);
   const [cpLoading, setCpLoading] = useState(false);
+  const [cpError, setCpError] = useState<string | null>(null);
 
   // Deviation filters
   const [devMethodFilter, setDevMethodFilter] = useState('all');
   const [devSeverityFilter, setDevSeverityFilter] = useState('all');
   const [devCategoryFilter, setDevCategoryFilter] = useState('all');
+  const [devError, setDevError] = useState<string | null>(null);
 
   // UI states
   const [loading, setLoading] = useState(false);
@@ -187,9 +194,20 @@ export function BehavioralFingerprintingPage() {
   const [comparing, setComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notFoundYet, setNotFoundYet] = useState(false);
+  const [noTxDataMessage, setNoTxDataMessage] = useState<string | null>(null);
   const [showFormulaInfo, setShowFormulaInfo] = useState(false);
   const [drawerTarget, setDrawerTarget] = useState<EvidenceDrawerTarget>(null);
   const [caseAttachPayload, setCaseAttachPayload] = useState<CaseAttachPayload | null>(null);
+
+  // Abort/sequence refs to prevent stale updates & race conditions
+  const loadAbortRef = useRef<AbortController | null>(null);
+  const compareAbortRef = useRef<AbortController | null>(null);
+  const cpAbortRef = useRef<AbortController | null>(null);
+  const devAbortRef = useRef<AbortController | null>(null);
+  const loadSeqRef = useRef(0);
+  const compareSeqRef = useRef(0);
+  const cpSeqRef = useRef(0);
+  const devSeqRef = useRef(0);
 
   const axisColor = isDark ? '#94A3B8' : '#64748B';
   const gridColor = isDark ? '#1E2D47' : '#E2E8F0';
@@ -201,36 +219,105 @@ export function BehavioralFingerprintingPage() {
     fontSize: 12,
   };
 
-  useEffect(() => {
-    Promise.allSettled([
+  const refreshQuickPicks = useCallback(async (signal?: AbortSignal) => {
+    if (!apiConfigured) {
+      setRecentWallets([]);
+      setFingerprintedList([]);
+      setQuickPickError(null);
+      return;
+    }
+
+    setQuickPickError(null);
+    const [histRes, fpRes] = await Promise.allSettled([
       getAnalysisHistory({ useDemoMode: false }),
-      listBehavioralFingerprints({ limit: 12 }),
-    ]).then(([histRes, fpRes]) => {
-      if (histRes.status === 'fulfilled') setRecentWallets(histRes.value.slice(0, 8));
-      if (fpRes.status === 'fulfilled') setFingerprintedList(fpRes.value.items);
-    });
-  }, []);
+      listBehavioralFingerprints({ limit: 12, signal }),
+    ]);
+
+    if (signal?.aborted) return;
+
+    if (histRes.status === 'fulfilled' && Array.isArray(histRes.value)) {
+      setRecentWallets(histRes.value.slice(0, 8));
+    } else if (histRes.status === 'rejected' && import.meta.env.DEV) {
+      console.warn('[BehavioralFingerprinting] Failed to load recent wallet analyses:', histRes.reason);
+    }
+
+    if (fpRes.status === 'fulfilled') {
+      const items = fpRes.value?.items;
+      if (Array.isArray(items)) {
+        setFingerprintedList(items);
+      } else {
+        setFingerprintedList([]);
+        const msg = 'Received an invalid fingerprint list response from the server.';
+        setQuickPickError(msg);
+        if (import.meta.env.DEV) {
+          console.error('[BehavioralFingerprinting] Non-array fingerprintedList payload:', fpRes.value);
+        }
+      }
+    } else if (!signal?.aborted) {
+      setFingerprintedList([]);
+      const reason = fpRes.reason;
+      const msg =
+        reason instanceof Error ? reason.message : 'Unable to load saved behavioral fingerprints.';
+      setQuickPickError(msg);
+      if (import.meta.env.DEV) {
+        console.error('[BehavioralFingerprinting] Failed to list fingerprints:', reason);
+      }
+    }
+  }, [apiConfigured]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    refreshQuickPicks(controller.signal);
+    return () => {
+      controller.abort();
+      loadAbortRef.current?.abort();
+      compareAbortRef.current?.abort();
+      cpAbortRef.current?.abort();
+      devAbortRef.current?.abort();
+    };
+  }, [refreshQuickPicks]);
 
   const loadWalletData = useCallback(
     async (addr: string, targetChain: BlockchainNetworkId, targetVersion?: number) => {
+      if (!apiConfigured) {
+        setError(
+          'Backend API URL (VITE_API_BASE_URL) is not configured. Configure your backend URL in .env to load Behavioral Fingerprinting records.'
+        );
+        setLoading(false);
+        return;
+      }
+
+      loadAbortRef.current?.abort();
+      const controller = new AbortController();
+      loadAbortRef.current = controller;
+      const reqId = ++loadSeqRef.current;
+
       setLoading(true);
       setError(null);
       setNotFoundYet(false);
+      setNoTxDataMessage(null);
+      setDevError(null);
+      setCpError(null);
+
       try {
         const [fpRes, histRes] = await Promise.all([
           getBehavioralFingerprint({
             walletAddress: addr,
             blockchain: targetChain,
             version: targetVersion,
+            signal: controller.signal,
           }),
           getBehavioralFingerprintHistory({
             walletAddress: addr,
             blockchain: targetChain,
             limit: 20,
+            signal: controller.signal,
           }),
         ]);
 
-        setHistoryItems(histRes.items || []);
+        if (reqId !== loadSeqRef.current || controller.signal.aborted) return;
+
+        setHistoryItems(Array.isArray(histRes.items) ? histRes.items : []);
         if (!fpRes.found || !fpRes.fingerprint) {
           setFingerprint(null);
           setDeviations([]);
@@ -238,30 +325,48 @@ export function BehavioralFingerprintingPage() {
           return;
         }
         setFingerprint(fpRes.fingerprint);
-        setDeviations(fpRes.deviations || []);
+        setDeviations(Array.isArray(fpRes.deviations) ? fpRes.deviations : []);
         setSelectedAsset((prev) => {
-          const exists = fpRes.fingerprint?.availableAssets?.some((a) => a.asset === prev);
+          const assets = Array.isArray(fpRes.fingerprint?.availableAssets)
+            ? fpRes.fingerprint.availableAssets
+            : [];
+          const exists = assets.some((a) => a.asset === prev);
           return exists ? prev : fpRes.fingerprint?.primaryAsset || 'ETH';
         });
       } catch (err) {
+        if (reqId !== loadSeqRef.current || controller.signal.aborted) return;
+        setFingerprint(null);
+        setDeviations([]);
+        setHistoryItems([]);
         setError(err instanceof Error ? err.message : 'Failed to load behavioral fingerprint.');
+        if (import.meta.env.DEV) {
+          console.error('[BehavioralFingerprinting] loadWalletData error:', err);
+        }
       } finally {
-        setLoading(false);
+        if (reqId === loadSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
-    []
+    [apiConfigured]
   );
 
   useEffect(() => {
-    if (activeWallet) {
+    if (activeWallet && apiConfigured) {
       loadWalletData(activeWallet, chain, initialVersion);
     }
-  }, [activeWallet, chain, initialVersion, loadWalletData]);
+  }, [activeWallet, chain, initialVersion, apiConfigured, loadWalletData]);
 
   // Run comparison whenever comparison filters change
   const runComparison = useCallback(async () => {
-    if (!activeWallet || !fingerprint) return;
+    if (!apiConfigured || !activeWallet || !fingerprint) return;
     if (period === 'custom' && (!customStart || !customEnd)) return;
+
+    compareAbortRef.current?.abort();
+    const controller = new AbortController();
+    compareAbortRef.current = controller;
+    const reqId = ++compareSeqRef.current;
+
     setComparing(true);
     try {
       const res = await compareBehavioralFingerprint({
@@ -274,14 +379,23 @@ export function BehavioralFingerprintingPage() {
         baselineEndDate: baselineEnd || undefined,
         asset: selectedAsset || undefined,
         timezone,
+        signal: controller.signal,
       });
+      if (reqId !== compareSeqRef.current || controller.signal.aborted) return;
       setComparison(res);
     } catch (err) {
+      if (reqId !== compareSeqRef.current || controller.signal.aborted) return;
       toast.error(err instanceof Error ? err.message : 'Behavioral comparison failed');
+      if (import.meta.env.DEV) {
+        console.error('[BehavioralFingerprinting] runComparison error:', err);
+      }
     } finally {
-      setComparing(false);
+      if (reqId === compareSeqRef.current) {
+        setComparing(false);
+      }
     }
   }, [
+    apiConfigured,
     activeWallet,
     chain,
     fingerprint,
@@ -295,15 +409,22 @@ export function BehavioralFingerprintingPage() {
   ]);
 
   useEffect(() => {
-    if (activeWallet && fingerprint) {
+    if (activeWallet && fingerprint && apiConfigured) {
       runComparison();
     }
-  }, [activeWallet, fingerprint?._id, period, timezone, selectedAsset, customStart, customEnd, baselineStart, baselineEnd]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeWallet, fingerprint?._id, period, timezone, selectedAsset, customStart, customEnd, baselineStart, baselineEnd, apiConfigured]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load paginated counterparties
   const loadCounterparties = useCallback(async () => {
-    if (!activeWallet || !fingerprint) return;
+    if (!apiConfigured || !activeWallet || !fingerprint) return;
+
+    cpAbortRef.current?.abort();
+    const controller = new AbortController();
+    cpAbortRef.current = controller;
+    const reqId = ++cpSeqRef.current;
+
     setCpLoading(true);
+    setCpError(null);
     try {
       const res = await getBehavioralCounterparties({
         walletAddress: activeWallet,
@@ -313,26 +434,42 @@ export function BehavioralFingerprintingPage() {
         asset: selectedAsset || undefined,
         page: cpPage,
         limit: 12,
+        signal: controller.signal,
       });
-      setCpItems(res.items || []);
-      setCpTotal(res.total || 0);
-    } catch {
+      if (reqId !== cpSeqRef.current || controller.signal.aborted) return;
+      setCpItems(Array.isArray(res.items) ? res.items : []);
+      setCpTotal(Number.isFinite(res.total) ? res.total : 0);
+    } catch (err) {
+      if (reqId !== cpSeqRef.current || controller.signal.aborted) return;
       setCpItems([]);
       setCpTotal(0);
+      setCpError(err instanceof Error ? err.message : 'Failed to load counterparty records.');
+      if (import.meta.env.DEV) {
+        console.error('[BehavioralFingerprinting] loadCounterparties error:', err);
+      }
     } finally {
-      setCpLoading(false);
+      if (reqId === cpSeqRef.current) {
+        setCpLoading(false);
+      }
     }
-  }, [activeWallet, chain, fingerprint, cpSearch, cpDirection, selectedAsset, cpPage]);
+  }, [apiConfigured, activeWallet, chain, fingerprint, cpSearch, cpDirection, selectedAsset, cpPage]);
 
   useEffect(() => {
-    if (activeTab === 'counterparties' && activeWallet && fingerprint) {
+    if (activeTab === 'counterparties' && activeWallet && fingerprint && apiConfigured) {
       loadCounterparties();
     }
-  }, [activeTab, activeWallet, fingerprint, loadCounterparties]);
+  }, [activeTab, activeWallet, fingerprint, apiConfigured, loadCounterparties]);
 
   // Filter deviations via backend when filters change
   const reloadDeviations = useCallback(async () => {
-    if (!activeWallet || !fingerprint) return;
+    if (!apiConfigured || !activeWallet || !fingerprint) return;
+
+    devAbortRef.current?.abort();
+    const controller = new AbortController();
+    devAbortRef.current = controller;
+    const reqId = ++devSeqRef.current;
+
+    setDevError(null);
     try {
       const res = await getBehavioralDeviations({
         walletAddress: activeWallet,
@@ -342,18 +479,24 @@ export function BehavioralFingerprintingPage() {
         methodology: devMethodFilter,
         version: fingerprint.fingerprintVersion,
         limit: 50,
+        signal: controller.signal,
       });
-      setDeviations(res.items || []);
-    } catch {
-      // keep existing
+      if (reqId !== devSeqRef.current || controller.signal.aborted) return;
+      setDeviations(Array.isArray(res.items) ? res.items : []);
+    } catch (err) {
+      if (reqId !== devSeqRef.current || controller.signal.aborted) return;
+      setDevError(err instanceof Error ? err.message : 'Failed to load behavioral deviations.');
+      if (import.meta.env.DEV) {
+        console.error('[BehavioralFingerprinting] reloadDeviations error:', err);
+      }
     }
-  }, [activeWallet, chain, fingerprint, devCategoryFilter, devSeverityFilter, devMethodFilter]);
+  }, [apiConfigured, activeWallet, chain, fingerprint, devCategoryFilter, devSeverityFilter, devMethodFilter]);
 
   useEffect(() => {
-    if (activeTab === 'deviations' && activeWallet && fingerprint) {
+    if (activeTab === 'deviations' && activeWallet && fingerprint && apiConfigured) {
       reloadDeviations();
     }
-  }, [activeTab, devCategoryFilter, devSeverityFilter, devMethodFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeTab, devCategoryFilter, devSeverityFilter, devMethodFilter, apiConfigured]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -380,6 +523,7 @@ export function BehavioralFingerprintingPage() {
     setWalletError(undefined);
     setGenerating(true);
     setError(null);
+    setNoTxDataMessage(null);
     try {
       const res = await generateBehavioralFingerprint({
         walletAddress: normalizedAddr,
@@ -399,6 +543,10 @@ export function BehavioralFingerprintingPage() {
         setFingerprint(null);
         setDeviations([]);
         setNotFoundYet(true);
+        setNoTxDataMessage(
+          res.message ||
+            'No transaction history is available for this wallet. Analyze the wallet first or enable live blockchain refresh.'
+        );
         toast.info(res.message);
         return;
       }
@@ -406,8 +554,9 @@ export function BehavioralFingerprintingPage() {
       setActiveWallet(normalizedAddr);
       setWalletInput(normalizedAddr);
       setFingerprint(res.fingerprint);
-      setDeviations(res.deviations || []);
+      setDeviations(Array.isArray(res.deviations) ? res.deviations : []);
       setNotFoundYet(false);
+      setNoTxDataMessage(null);
       setSelectedAsset(res.fingerprint.primaryAsset || 'ETH');
       setSearchParams({ address: normalizedAddr, chain });
 
@@ -422,11 +571,15 @@ export function BehavioralFingerprintingPage() {
         blockchain: chain,
         limit: 20,
       });
-      setHistoryItems(histRes.items || []);
+      setHistoryItems(Array.isArray(histRes.items) ? histRes.items : []);
+      refreshQuickPicks();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to generate behavioral fingerprint.';
       setError(msg);
       toast.error(msg);
+      if (import.meta.env.DEV) {
+        console.error('[BehavioralFingerprinting] handleGenerate error:', err);
+      }
     } finally {
       setGenerating(false);
     }
@@ -469,10 +622,11 @@ export function BehavioralFingerprintingPage() {
   }, [fingerprint]);
 
   const activeDeviationScore = comparison?.deviationScore || fingerprint?.deviationScore || null;
-  const activeMetricsTable =
-    comparison?.metricsTable?.length
-      ? comparison.metricsTable
-      : fingerprint?.comparisonSnapshot?.metricsTable || [];
+  const activeMetricsTable = Array.isArray(comparison?.metricsTable) && comparison.metricsTable.length
+    ? comparison.metricsTable
+    : Array.isArray(fingerprint?.comparisonSnapshot?.metricsTable)
+      ? fingerprint.comparisonSnapshot.metricsTable
+      : [];
 
   const scoreBadgeClass = (score: number | null) => {
     if (score === null) return 'border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300';
@@ -484,14 +638,18 @@ export function BehavioralFingerprintingPage() {
 
   const quickPickWallets = useMemo(() => {
     const map = new Map<string, { address: string; chain: BlockchainNetworkId; tag: string }>();
-    for (const fp of fingerprintedList) {
+    const safeFingerprints = Array.isArray(fingerprintedList) ? fingerprintedList : [];
+    for (const fp of safeFingerprints) {
+      if (!fp || typeof fp.walletAddress !== 'string') continue;
       map.set(`${fp.walletAddress}:${fp.blockchain}`, {
         address: fp.walletAddress,
         chain: fp.blockchain,
         tag: `v${fp.fingerprintVersion}`,
       });
     }
-    for (const w of recentWallets) {
+    const safeRecent = Array.isArray(recentWallets) ? recentWallets : [];
+    for (const w of safeRecent) {
+      if (!w || typeof w.walletAddress !== 'string') continue;
       const k = `${w.walletAddress.toLowerCase()}:${w.chain}`;
       if (!map.has(k)) {
         map.set(k, { address: w.walletAddress.toLowerCase(), chain: w.chain, tag: 'Analyzed' });
@@ -551,6 +709,31 @@ export function BehavioralFingerprintingPage() {
             <strong>Core Principle:</strong> A behavioral fingerprint describes observed wallet activity only — never the identity or intent of its owner. A behavioral deviation is an investigation signal, not proof of fraud.
           </p>
         </div>
+
+        {/* Unconfigured API Banner */}
+        {!apiConfigured && (
+          <ErrorState
+            title="Backend API Not Configured"
+            message="Behavioral Fingerprinting requires a configured backend API URL (VITE_API_BASE_URL in your .env file) connected to MongoDB. No fabricated or placeholder fingerprint data is displayed."
+          />
+        )}
+
+        {/* Quick-Pick Contract / Load Error */}
+        {apiConfigured && quickPickError && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-2.5 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-950/25 dark:text-red-200">
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+              Unable to load saved fingerprints list: {quickPickError}
+            </span>
+            <button
+              type="button"
+              onClick={() => refreshQuickPicks()}
+              className="rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:bg-[#0D1526] dark:text-red-300"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Search & Controls */}
         <form
@@ -775,21 +958,25 @@ export function BehavioralFingerprintingPage() {
           />
         )}
 
-        {/* Wallet Has No Fingerprint Yet */}
+        {/* Wallet Has No Fingerprint Yet / Empty Transaction History */}
         {!loading && !error && activeWallet && notFoundYet && (
           <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card dark:border-[#1E2D47] dark:bg-[#131E34]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-600 dark:text-amber-300">
               <Fingerprint className="h-6 w-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              No Fingerprint Generated Yet
+              {noTxDataMessage ? 'No Transaction History Available' : 'No Fingerprint Generated Yet'}
             </h3>
             <p className="mx-auto max-w-lg text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-              We have not generated a behavioral fingerprint for{' '}
-              <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                {shortenAddress(activeWallet, 8, 6)}
-              </span>{' '}
-              on <span className="uppercase font-semibold">{chain}</span> yet. Generate one from stored transaction analyses or refresh live from a configured blockchain provider.
+              {noTxDataMessage || (
+                <>
+                  We have not generated a behavioral fingerprint for{' '}
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                    {shortenAddress(activeWallet, 8, 6)}
+                  </span>{' '}
+                  on <span className="uppercase font-semibold">{chain}</span> yet. Generate one from stored transaction analyses or refresh live from a configured blockchain provider.
+                </>
+              )}
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
               <button
@@ -856,16 +1043,35 @@ export function BehavioralFingerprintingPage() {
                       <CopyButton value={fingerprint.walletAddress} />
                     </div>
                   </div>
-                  <Link
-                    to={`/ai-investigation-assistant?wallet=${encodeURIComponent(fingerprint.walletAddress)}&chain=${encodeURIComponent(fingerprint.blockchain)}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Ask AI Assistant
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      to={`/transaction-timeline/${encodeURIComponent(fingerprint.walletAddress)}?chain=${encodeURIComponent(fingerprint.blockchain)}&version=${encodeURIComponent(String(fingerprint.fingerprintVersion))}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 hover:border-amber-400 dark:border-[#1E2D47] dark:bg-[#0D1526] dark:text-slate-200"
+                    >
+                      <CalendarClock className="h-3.5 w-3.5 text-amber-500" />
+                      Open Timeline
+                    </Link>
+                    <Link
+                      to={`/ai-investigation-assistant?wallet=${encodeURIComponent(fingerprint.walletAddress)}&chain=${encodeURIComponent(fingerprint.blockchain)}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Ask AI Assistant
+                    </Link>
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase text-slate-500">Baseline Observation Period</p>
+                    <p className="mt-0.5 font-medium text-slate-900 dark:text-slate-200">
+                      {fingerprint.baselineStartDate && fingerprint.baselineEndDate
+                        ? `${formatDateShort(fingerprint.baselineStartDate)} – ${formatDateShort(fingerprint.baselineEndDate)}`
+                        : fingerprint.firstObservedTxDate && fingerprint.latestObservedTxDate
+                          ? `${formatDateShort(fingerprint.firstObservedTxDate)} – ${formatDateShort(fingerprint.latestObservedTxDate)}`
+                          : 'Unavailable'}
+                    </p>
+                  </div>
                   <div>
                     <p className="text-[10px] font-semibold uppercase text-slate-500">First Observed Tx</p>
                     <p className="mt-0.5 font-medium text-slate-900 dark:text-slate-200">
@@ -1516,7 +1722,13 @@ export function BehavioralFingerprintingPage() {
                     </div>
                   </div>
 
-                  {cpLoading ? (
+                  {cpError ? (
+                    <ErrorState
+                      title="Unable to Load Counterparties"
+                      message={cpError}
+                      onRetry={loadCounterparties}
+                    />
+                  ) : cpLoading ? (
                     <SkeletonList />
                   ) : (
                     <div className="overflow-x-auto">
@@ -1532,7 +1744,7 @@ export function BehavioralFingerprintingPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-[#1E2D47]">
-                          {cpItems.map((cp) => (
+                          {(Array.isArray(cpItems) ? cpItems : []).map((cp) => (
                             <tr
                               key={cp.walletAddress}
                               className="cursor-pointer hover:bg-amber-50/40 dark:hover:bg-[#1A2640]/50"
@@ -1559,8 +1771,8 @@ export function BehavioralFingerprintingPage() {
                                 </span>
                               </td>
                               <td className="py-3 px-3 font-mono text-[11px]">
-                                {cp.volumeByAsset.length > 0
-                                  ? cp.volumeByAsset.map((v) => `${v.totalVolume.toFixed(3)} ${v.asset}`).join(', ')
+                                {Array.isArray(cp.volumeByAsset) && cp.volumeByAsset.length > 0
+                                  ? cp.volumeByAsset.map((v) => `${Number(v.totalVolume || 0).toFixed(3)} ${v.asset}`).join(', ')
                                   : 'Unavailable'}
                               </td>
                               <td className="py-3 px-3 text-slate-500">
@@ -1644,6 +1856,14 @@ export function BehavioralFingerprintingPage() {
                   </select>
                 </div>
 
+                {devError && (
+                  <ErrorState
+                    title="Unable to Load Behavioral Deviations"
+                    message={devError}
+                    onRetry={reloadDeviations}
+                  />
+                )}
+
                 <DeviationCardsPanel
                   deviations={deviations}
                   onInspectEvidence={(record) => setDrawerTarget({ type: 'deviation', record })}
@@ -1680,7 +1900,7 @@ export function BehavioralFingerprintingPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-[#1E2D47]">
-                      {historyItems.map((item) => (
+                      {(Array.isArray(historyItems) ? historyItems : []).map((item) => (
                         <tr key={item._id}>
                           <td className="py-3 pr-4 font-mono font-bold text-slate-900 dark:text-white">
                             v{item.fingerprintVersion}

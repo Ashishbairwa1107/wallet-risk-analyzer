@@ -35,6 +35,22 @@ export function TransactionEvidenceDrawer({
 }: TransactionEvidenceDrawerProps) {
   if (!target) return null;
   const network = getNetworkMeta(blockchain);
+  const volumeByAsset =
+    target.type === 'counterparty' && Array.isArray(target.record.volumeByAsset)
+      ? target.record.volumeByAsset
+      : [];
+  const txHashes =
+    target.type === 'deviation'
+      ? Array.isArray(target.record.supportingTxHashes)
+        ? target.record.supportingTxHashes
+        : []
+      : Array.isArray(target.record.relatedTxHashes)
+        ? target.record.relatedTxHashes
+        : [];
+  const timelineHref =
+    target.type === 'deviation'
+      ? `/transaction-timeline/${encodeURIComponent(walletAddress)}?chain=${encodeURIComponent(blockchain)}&version=${encodeURIComponent(String(target.record.fingerprintVersion || 1))}${txHashes[0] ? `&tx=${encodeURIComponent(txHashes[0])}` : ''}`
+      : `/transaction-timeline/${encodeURIComponent(walletAddress)}?chain=${encodeURIComponent(blockchain)}${txHashes[0] ? `&tx=${encodeURIComponent(txHashes[0])}` : ''}`;
 
   return (
     <div
@@ -126,11 +142,11 @@ export function TransactionEvidenceDrawer({
                 <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   Observed Volume (Separated by Asset)
                 </h4>
-                {target.record.volumeByAsset.length === 0 ? (
+                {volumeByAsset.length === 0 ? (
                   <p className="text-slate-500">No numeric transfer values available.</p>
                 ) : (
                   <div className="space-y-2">
-                    {target.record.volumeByAsset.map((v) => (
+                    {volumeByAsset.map((v) => (
                       <div
                         key={v.asset}
                         className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 dark:border-[#1E2D47] dark:bg-[#131E34]"
@@ -194,17 +210,10 @@ export function TransactionEvidenceDrawer({
           {/* Supporting Transaction Hashes */}
           <div>
             <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Supporting Transaction Hashes (
-              {target.type === 'deviation'
-                ? target.record.supportingTxHashes.length
-                : target.record.relatedTxHashes.length}
-              )
+              Supporting Transaction Hashes ({txHashes.length})
             </h4>
             <div className="space-y-1.5">
-              {(target.type === 'deviation'
-                ? target.record.supportingTxHashes
-                : target.record.relatedTxHashes
-              ).map((hash) => (
+              {txHashes.map((hash) => (
                 <div
                   key={hash}
                   className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 font-mono text-[11px] dark:border-[#1E2D47] dark:bg-[#131E34]"
@@ -224,10 +233,7 @@ export function TransactionEvidenceDrawer({
                   </div>
                 </div>
               ))}
-              {(target.type === 'deviation'
-                ? target.record.supportingTxHashes
-                : target.record.relatedTxHashes
-              ).length === 0 && (
+              {txHashes.length === 0 && (
                 <p className="text-slate-500">No transaction hash references attached.</p>
               )}
             </div>
@@ -236,7 +242,7 @@ export function TransactionEvidenceDrawer({
 
         <div className="flex items-center justify-between gap-2 border-t border-slate-200 p-4 dark:border-[#1E2D47]">
           <Link
-            to={`/transaction-timeline/${encodeURIComponent(walletAddress)}?chain=${encodeURIComponent(blockchain)}`}
+            to={timelineHref}
             onClick={onClose}
             className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
           >
